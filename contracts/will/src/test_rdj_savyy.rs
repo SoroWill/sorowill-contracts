@@ -102,7 +102,9 @@ fn issue_592_state_reads_between_top_up_and_checkin_stay_consistent() {
     assert!(balance_consistency::is_consistent(&will));
 
     client.top_up(&will_id, &owner, &secondary, &1);
-    assert!(balance_consistency::is_consistent(&client.get_will(&will_id)));
+    assert!(balance_consistency::is_consistent(
+        &client.get_will(&will_id)
+    ));
 }
 
 #[test]
@@ -137,8 +139,14 @@ fn issue_593_expiry_helper_boundaries() {
     use crate::deadline_precision::{confirmation_expired, CONFIRMATION_DEADLINE_BUFFER_SECONDS};
     let deadline = 1_000_u64;
     assert!(!confirmation_expired(deadline, deadline));
-    assert!(!confirmation_expired(deadline + CONFIRMATION_DEADLINE_BUFFER_SECONDS, deadline));
-    assert!(confirmation_expired(deadline + CONFIRMATION_DEADLINE_BUFFER_SECONDS + 1, deadline));
+    assert!(!confirmation_expired(
+        deadline + CONFIRMATION_DEADLINE_BUFFER_SECONDS,
+        deadline
+    ));
+    assert!(confirmation_expired(
+        deadline + CONFIRMATION_DEADLINE_BUFFER_SECONDS + 1,
+        deadline
+    ));
     assert!(!confirmation_expired(u64::MAX, u64::MAX));
 }
 

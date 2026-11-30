@@ -105,7 +105,7 @@ fn create_and_release(bps: &[u32], total: i128) -> Released<'static> {
 
     // Past the check-in deadline, then trigger.
     env.ledger().set_timestamp(T0 + 91 * DAY);
-    client.trigger_will(&will_id);
+    client.trigger_will(&will_id, &None);
     // Past the grace period, then release.
     env.ledger().set_timestamp(T0 + 99 * DAY);
     client.release_inheritance(&will_id, &None);

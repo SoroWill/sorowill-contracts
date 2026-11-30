@@ -39,6 +39,7 @@ pub fn record_balance(will: &mut Will, token: &Address, new_balance: i128) {
 }
 
 /// Returns whether the mirror currently matches the map.
+#[allow(dead_code)]
 pub fn is_consistent(will: &Will) -> bool {
     will.balance == will.balances.get(will.token.clone()).unwrap_or(0)
 }
@@ -61,6 +62,10 @@ pub enum InvariantError {
 /// Verifies every structural invariant of `will`, returning the first
 /// violation found. Callers invoke this before persisting a mutated will so
 /// an inconsistent state can never be written.
+///
+/// Not currently called from any production entry point in `lib.rs`; kept,
+/// with its own tests, as the specification for these invariants.
+#[allow(dead_code)]
 pub fn check_invariants(will: &Will) -> Result<(), InvariantError> {
     if !is_consistent(will) {
         return Err(InvariantError::BalanceMismatch);
@@ -69,10 +74,10 @@ pub fn check_invariants(will: &Will) -> Result<(), InvariantError> {
         return Err(InvariantError::NegativeBalance);
     }
     if will.balance > 0 {
-        if will.beneficiary.is_none() {
+        if will.beneficiaries.is_empty() {
             return Err(InvariantError::MissingBeneficiary);
         }
-        if will.deadline == 0 {
+        if will.checkin_period_days == 0 {
             return Err(InvariantError::MissingDeadline);
         }
     }

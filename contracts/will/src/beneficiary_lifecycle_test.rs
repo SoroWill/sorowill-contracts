@@ -259,7 +259,12 @@ fn update_beneficiaries_rejected_after_trigger() {
         "update_beneficiaries must be rejected with WillNotActive after trigger"
     );
     assert_eq!(
-        client.get_will(&will_id).beneficiaries.get(0).unwrap().address,
+        client
+            .get_will(&will_id)
+            .beneficiaries
+            .get(0)
+            .unwrap()
+            .address,
         original,
         "a rejected update must not change the stored beneficiary list"
     );

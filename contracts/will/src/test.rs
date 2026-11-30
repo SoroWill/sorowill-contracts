@@ -875,7 +875,7 @@ fn test_update_beneficiaries_event_payload() {
     use soroban_sdk::{symbol_short, testutils::Events, TryIntoVal};
     let events = env.events().all();
     let mut found = false;
-    for event in events.all() {
+    for event in events.events() {
         if !event.1.is_empty() {
             if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
                 let topic0_sym: soroban_sdk::Symbol = topic0;
@@ -1274,7 +1274,7 @@ fn test_top_up_zero_amount_rejected() {
     use soroban_sdk::{symbol_short, testutils::Events, TryIntoVal};
     let events = env.events().all();
     let mut found = false;
-    for event in events.all() {
+    for event in events.events() {
         if !event.1.is_empty() {
             if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
                 let topic0_sym: soroban_sdk::Symbol = topic0;
@@ -2438,7 +2438,7 @@ fn test_migrate_will_emits_event() {
     let events = env.events().all();
 
     let mut found = false;
-    for event in events.all() {
+    for event in events.events() {
         if !event.1.is_empty() {
             if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
                 let topic0_sym: soroban_sdk::Symbol = topic0;
@@ -3354,45 +3354,6 @@ fn test_merge_wills_updates_beneficiary_index() {
     assert_eq!(client.get_wills_by_beneficiary(&beneficiary_a, &None, &50).len(), 1);
 }
 
-    advance_time(&env, 91 * DAY);
-    client.trigger_will(&will_id, &None);
-    advance_time(&env, 8 * DAY);
-    client.release_inheritance(&will_id);
-
-    use soroban_sdk::{symbol_short, testutils::Events, TryIntoVal};
-    let events = env.events().all();
-    let mut found = false;
-    for event in events.all() {
-        if !event.1.is_empty() {
-            if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
-                let topic0_sym: soroban_sdk::Symbol = topic0;
-                if topic0_sym == symbol_short!("released") {
-                    found = true;
-                    let topic1: u64 = event.1.get(1).unwrap().try_into_val(&env).unwrap();
-                    assert_eq!(topic1, will_id);
-
-                    let data: (i128, bool, soroban_sdk::Vec<(Address, u32, i128)>) =
-                        event.2.try_into_val(&env).unwrap();
-                    assert_eq!(data.0, 1_000_000_i128);
-                    assert!(!data.1, "should not be guardian-triggered");
-                    assert_eq!(data.2.len(), 2);
-
-                    let first = data.2.get(0).unwrap();
-                    assert_eq!(first.0, beneficiary_a);
-                    assert_eq!(first.1, 60);
-                    assert_eq!(first.2, 600_000);
-
-                    let second = data.2.get(1).unwrap();
-                    assert_eq!(second.0, beneficiary_b);
-                    assert_eq!(second.1, 40);
-                    assert_eq!(second.2, 400_000);
-                }
-            }
-        }
-    }
-    assert!(found, "released event not found");
-}
-
 #[test]
 fn test_guardian_release_event_is_guardian_triggered() {
     let (env, client, owner, _token, token_address) = setup();
@@ -4060,7 +4021,7 @@ fn test_claim_share_rejects_already_claimed() {
     use soroban_sdk::testutils::Events;
     let events = env.events().all();
     let mut found_gvote = false;
-    for event in events.all() {
+    for event in events.events() {
         if !event.1.is_empty() {
             if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
                 let topic0_sym: soroban_sdk::Symbol = topic0;
@@ -5064,7 +5025,7 @@ fn test_batch_checkin_emits_event() {
 
     let events = env.events().all();
     let mut found_batch = false;
-    for event in events.all() {
+    for event in events.events() {
         if !event.1.is_empty() {
             if let Ok(topic0) = event.1.get(0).unwrap().try_into_val(&env) {
                 let topic0_sym: soroban_sdk::Symbol = topic0;

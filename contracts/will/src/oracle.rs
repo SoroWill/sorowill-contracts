@@ -1,3 +1,7 @@
+// See the same `#![allow(deprecated)]` note in `events.rs`: this still uses
+// `Events::publish` directly rather than the `#[contractevent]` macro.
+#![allow(deprecated)]
+
 //! Oracle integration for the Will contract.
 //!
 //! Provides a trait for fetching external price data, a Soroban-backed

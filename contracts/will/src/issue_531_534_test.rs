@@ -91,12 +91,13 @@ fn test_small_balance_with_many_percentage_beneficiaries() {
     let small_balance: i128 = 7;
     let will_id = client.create_will(
         &owner,
-        &token_address,
-        &small_balance,
+        &vec![&env, (token_address.clone(), small_balance)],
         &beneficiaries,
-        &vec![&env],
         &90,
         &7,
+        &vec![&env],
+        &0,
+        &None,
         &0,
     );
 
@@ -136,12 +137,13 @@ fn test_ten_percentage_beneficiaries_with_balance_smaller_than_count() {
     let balance: i128 = 4;
     let will_id = client.create_will(
         &owner,
-        &token_address,
-        &balance,
+        &vec![&env, (token_address.clone(), balance)],
         &bens,
-        &vec![&env],
         &90,
         &7,
+        &vec![&env],
+        &0,
+        &None,
         &0,
     );
 
@@ -153,5 +155,8 @@ fn test_ten_percentage_beneficiaries_with_balance_smaller_than_count() {
         assert!(b >= 0);
         sum += b;
     }
-    assert_eq!(sum, balance, "Exact sum must equal balance without dust loss");
+    assert_eq!(
+        sum, balance,
+        "Exact sum must equal balance without dust loss"
+    );
 }

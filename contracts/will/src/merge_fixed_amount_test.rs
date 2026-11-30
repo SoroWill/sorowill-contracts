@@ -278,8 +278,7 @@ fn merge_rejects_released_will() {
             allocation: Allocation::FixedAmount(amount),
         },
     ];
-    let released_tokens: SorobanVec<(Address, i128)> =
-        vec![&env, (token_address.clone(), amount)];
+    let released_tokens: SorobanVec<(Address, i128)> = vec![&env, (token_address.clone(), amount)];
 
     let active_beneficiaries: SorobanVec<Beneficiary> = vec![
         &env,
@@ -288,8 +287,7 @@ fn merge_rejects_released_will() {
             allocation: Allocation::FixedAmount(amount),
         },
     ];
-    let active_tokens: SorobanVec<(Address, i128)> =
-        vec![&env, (token_address.clone(), amount)];
+    let active_tokens: SorobanVec<(Address, i128)> = vec![&env, (token_address.clone(), amount)];
 
     let released_will = client.create_will(
         &owner,

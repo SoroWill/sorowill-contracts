@@ -94,7 +94,7 @@ fn set_schema_version(env: &Env, contract_id: &Address, will_id: u64, version: u
 /// Number of `will_migrated` events published so far.
 fn migrated_event_count(env: &Env) -> u32 {
     let mut count = 0;
-    for event in env.events().all().iter() {
+    for event in env.events().all().events().iter() {
         if event.1.is_empty() {
             continue;
         }

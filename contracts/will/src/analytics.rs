@@ -1,3 +1,7 @@
+// See the same `#![allow(deprecated)]` note in `events.rs`: this still uses
+// `Events::publish` directly rather than the `#[contractevent]` macro.
+#![allow(deprecated)]
+
 use soroban_sdk::{contracttype, symbol_short, Address, Env, Symbol};
 
 /// Per-operation usage counters tracked by the will contract.

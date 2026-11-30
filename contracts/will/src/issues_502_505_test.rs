@@ -156,12 +156,15 @@ fn merge_rejects_when_only_one_side_is_mine() {
         &[(Address::generate(&env), 10_000)],
     );
 
-    // Order must not matter: the argument order is the same either way round.
+    // `merge_wills` checks that both wills share an owner before checking the
+    // caller against either one, so a caller who owns only one of the two
+    // ids learns nothing about the other beyond "not yours" -- the result
+    // here is `NotSameOwner`, not `NotOwner`.
     let err = client
         .try_merge_wills(&owner, &theirs, &mine)
         .unwrap_err()
         .unwrap();
-    assert_eq!(err, WillError::NotOwner.into());
+    assert_eq!(err, WillError::NotSameOwner.into());
 }
 
 #[test]
@@ -391,13 +394,14 @@ fn release_rejects_a_second_call_on_the_same_will() {
     client.release_inheritance(&will_id, &None);
     assert_eq!(client.get_will(&will_id).status, WillStatus::Released);
 
-    // The second call must fail: the will is no longer Triggered, so the
-    // status assertion rejects it rather than distributing a second time.
+    // The second call must fail: a dedicated check (#739) catches an
+    // already-`Released`/`Settled` will before the generic status
+    // assertion, so the error is `AlreadyReleased`, not `WillNotTriggered`.
     let err = client
         .try_release_inheritance(&will_id, &None)
         .unwrap_err()
         .unwrap();
-    assert_eq!(err, WillError::WillNotTriggered.into());
+    assert_eq!(err, WillError::AlreadyReleased.into());
 
     // And the will is gone from the triggered view, so a keeper iterating
     // get_triggered_wills cannot pick it up again.

@@ -66,19 +66,10 @@ const BUMP_AMOUNT: u32 = DAY_IN_LEDGERS * 60;
 /// Seconds in a day, used to convert day-denominated expiry windows.
 const SECONDS_PER_DAY: u64 = 86_400;
 
-/// Current on-chain schema version stamped into every `Will`.
-///
-/// This is the **single source of truth** for the schema version. It lives
-/// here, next to the `DataKey` enum and the save/load helpers that write
-/// `Will::schema_version`, and is re-exported at the crate root as
-/// `crate::CURRENT_SCHEMA_VERSION` so entry points and tests have one
-/// import path.
-///
-/// Bump this constant only together with an actual v(n) -> v(n + 1)
-/// transformation in `WillContract::migrate_will`; a bump on its own would
-/// make `migrate_will` no-op on every will and the version stamp would stop
-/// meaning anything (#367).
-pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+// The schema version's single definition lives in `migration` (re-exported
+// at the crate root as `crate::CURRENT_SCHEMA_VERSION`), not here; an earlier
+// duplicate of this constant used to live in this module too, but was
+// consolidated away.
 
 #[contracttype]
 #[derive(Clone)]
@@ -771,6 +762,14 @@ pub fn set_guardian_voted(
 /// counter on every call) is what deduplicates votes (#458): a guardian who
 /// re-votes after their previous vote expired replaces that record instead of
 /// being counted a second time.
+///
+/// `lib.rs` has its own private `tally_guardian_votes` that production entry
+/// points call instead (same #453/#458 fix, folded into one function
+/// parameterised over release vs. cancel votes); this one, and the sibling
+/// `tally_guardian_cancel_votes`/`recount_guardian_votes`/
+/// `recount_guardian_cancel_votes`/`purge_removed_guardian_votes` below, are
+/// an independent solution to the same problem, kept with their own tests.
+#[allow(dead_code)]
 pub fn tally_guardian_votes(env: &Env, will: &Will, now: u64, expiry_days: u64) -> (u32, u32) {
     let mut weight: u32 = 0;
     let mut count: u32 = 0;
@@ -784,6 +783,7 @@ pub fn tally_guardian_votes(env: &Env, will: &Will, now: u64, expiry_days: u64) 
 }
 
 /// Cancel-vote counterpart of [`tally_guardian_votes`].
+#[allow(dead_code)]
 pub fn tally_guardian_cancel_votes(
     env: &Env,
     will: &Will,
@@ -839,6 +839,13 @@ pub fn clear_guardian_cancel_vote(env: &Env, will_id: u64, guardian: &Address) {
 /// Removal is idempotent: `remove` on an absent key is a no-op, so passing an
 /// address that never voted costs nothing beyond the lookup. The list is
 /// bounded by [`crate::MAX_GUARDIANS`] (at most two removals per address).
+///
+/// `update_guardians` ended up taking the simpler route of clearing every
+/// vote unconditionally on any guardian-list change (#631, #702) rather than
+/// diffing old vs. new guardians, so this more surgical helper is unused in
+/// production; kept, with its own tests, as an earlier, targeted solution to
+/// the same problem (#658).
+#[allow(dead_code)]
 pub fn purge_removed_guardian_votes(env: &Env, will_id: u64, removed: &Vec<Address>) {
     for guardian in removed.iter() {
         clear_guardian_vote(env, will_id, &guardian);
@@ -918,6 +925,7 @@ pub fn set_guardian_cancel_voted(env: &Env, will_id: u64, guardian: &Address, ti
 /// enough to run on every vote.
 ///
 /// Returns the live `(weight, votes)` tallies.
+#[allow(dead_code)]
 pub fn recount_guardian_votes(env: &Env, will: &Will, now: u64, expiry_days: u64) -> (u32, u32) {
     let mut weight: u32 = 0;
     let mut votes: u32 = 0;
@@ -950,6 +958,7 @@ pub fn recount_guardian_votes(env: &Env, will: &Will, now: u64, expiry_days: u64
 /// repeatedly across successive expiry windows (#372).
 ///
 /// Returns the live `(weight, votes)` tallies.
+#[allow(dead_code)]
 pub fn recount_guardian_cancel_votes(
     env: &Env,
     will: &Will,

@@ -2227,6 +2227,7 @@ name = "will"
 version = "1.4.0"
 dependencies = [
  "arbitrary",
+ "ed25519-dalek",
  "proptest",
  "soroban-sdk",
 ]

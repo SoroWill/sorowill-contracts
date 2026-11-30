@@ -153,6 +153,12 @@ fn profile_public_entry_points() {
         &first,
         &GuardianVoteReason::Incapacitated
     ));
+    profile!(cancel_guardian_vote(&main, &first));
+    profile!(guardian_trigger(
+        &main,
+        &first,
+        &GuardianVoteReason::Incapacitated
+    ));
     profile!(get_guardian_vote_status(&main, &first));
     profile!(trigger_will(&main, &None));
     profile!(get_triggered_wills(&None, &10));

@@ -143,12 +143,17 @@ fn test_get_time_until_deadline_triggered_will_counts_grace_period() {
     assert!(time_until_deadline.is_some());
     let seconds_remaining = time_until_deadline.unwrap();
 
-    // Should be approximately 7 days in seconds
-    let expected_approx = (grace_period_days * DAY) as i64;
+    // `trigger_will` anchors the grace period to the missed check-in
+    // deadline, not to whenever the trigger call happens (#457), so the one
+    // day between the deadline (30 days) and the trigger call (31 days) is
+    // already spent: only 6 of the 7 grace days remain.
+    let lateness_days = 31 - checkin_period_days;
+    let expected_approx = ((grace_period_days - lateness_days) * DAY) as i64;
     let diff = (seconds_remaining - expected_approx).abs();
     assert!(
         diff < 100,
-        "Grace period deadline should be ~7 days away, got {} seconds",
+        "Grace period deadline should be ~{} days away, got {} seconds",
+        grace_period_days - lateness_days,
         seconds_remaining
     );
 }

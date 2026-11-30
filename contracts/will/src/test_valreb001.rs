@@ -9,8 +9,8 @@ use soroban_sdk::{
 };
 
 use crate::{
-    migration, migration_rules, storage, Allocation, Beneficiary, WillContract,
-    WillContractClient, WillStatus,
+    migration, migration_rules, storage, Allocation, Beneficiary, WillContract, WillContractClient,
+    WillStatus,
 };
 
 /// Creates a funded single-beneficiary will with `guardian_count` guardians
@@ -69,12 +69,7 @@ fn setup(
 // ---------------------------------------------------------------------------
 
 /// Loads the stored will, forces it to `version` and returns it.
-fn stale_will(
-    env: &Env,
-    contract_id: &Address,
-    will_id: u64,
-    version: u32,
-) -> crate::Will {
+fn stale_will(env: &Env, contract_id: &Address, will_id: u64, version: u32) -> crate::Will {
     env.as_contract(contract_id, || {
         let mut will = match storage::load_will(env, will_id) {
             Ok(will) => will,
@@ -168,7 +163,10 @@ fn update_guardians_resets_the_cooldown_clock() {
     env.ledger().set_timestamp(1_700_100_000);
     client.update_guardians(&will_id, &owner, &vec![&env, gs.get(0).unwrap()]);
 
-    assert_eq!(client.get_will(&will_id).guardian_list_updated_at, 1_700_100_000);
+    assert_eq!(
+        client.get_will(&will_id).guardian_list_updated_at,
+        1_700_100_000
+    );
 }
 
 // ---------------------------------------------------------------------------

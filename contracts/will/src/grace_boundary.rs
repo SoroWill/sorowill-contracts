@@ -14,6 +14,11 @@ pub fn grace_elapsed(now: u64, deadline: u64) -> bool {
 
 /// Returns `true` while the owner may still cancel the trigger. Always the
 /// exact negation of [`grace_elapsed`].
+///
+/// Production call sites use [`grace_elapsed`] directly; kept as the named
+/// "owner can still cancel" counterpart for readability at call sites that
+/// want to phrase the check that way (currently only exercised by tests).
+#[allow(dead_code)]
 pub fn owner_window_open(now: u64, deadline: u64) -> bool {
     !grace_elapsed(now, deadline)
 }

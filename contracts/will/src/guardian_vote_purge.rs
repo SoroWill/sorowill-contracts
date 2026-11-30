@@ -30,6 +30,12 @@ pub fn purge_guardian_vote_records(env: &Env, will: &Will) {
 /// the vote-expiry window is widened by `update_will_settings`, the stale
 /// record could be revived and counted toward the quorum (#658). Purging here
 /// guarantees a removed guardian's votes can never inflate the tally.
+///
+/// Superseded in practice by `purge_guardian_vote_records` above, which every
+/// production call site uses instead (it purges unconditionally rather than
+/// diffing old vs. new guardians) -- kept, with its own tests, as a more
+/// targeted alternative.
+#[allow(dead_code)]
 pub fn purge_removed_guardian_votes(
     env: &Env,
     will_id: u64,

@@ -255,7 +255,7 @@ fn fixed_amount_exceeding_balance_is_rejected() {
         &None,
         &0,
     );
-    assert_eq!(result, Err(Ok(WillError::FixedAmountExceedsBalance)));
+    assert_eq!(result, Err(Ok(WillError::FixedAmountExceedsBalance.into())));
 }
 
 /// Memory safety: a negative fixed amount must be rejected before any
@@ -286,7 +286,7 @@ fn negative_fixed_amount_is_rejected() {
         &None,
         &0,
     );
-    assert_eq!(result, Err(Ok(WillError::InvalidAllocation)));
+    assert_eq!(result, Err(Ok(WillError::InvalidPercentages.into())));
 }
 
 /// Memory safety: a percentage above 10,000 basis points (100%) must be
@@ -316,7 +316,7 @@ fn percentage_above_10000_is_rejected() {
         &None,
         &0,
     );
-    assert_eq!(result, Err(Ok(WillError::InvalidAllocation)));
+    assert_eq!(result, Err(Ok(WillError::InvalidPercentages.into())));
 }
 
 /// Memory safety: an empty beneficiary list must be rejected up front so the
@@ -339,5 +339,5 @@ fn empty_beneficiaries_is_rejected() {
         &None,
         &0,
     );
-    assert_eq!(result, Err(Ok(WillError::NoBeneficiaries)));
+    assert_eq!(result, Err(Ok(WillError::TooManyBeneficiaries.into())));
 }

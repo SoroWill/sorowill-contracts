@@ -79,7 +79,11 @@ fn test_remove_guardian_with_vote_add_back_verify_vote_does_not_count() {
     assert!(client.get_guardian_vote_status(&will_id, &g1).is_none());
 
     // Owner adds g1 back to the guardian list
-    client.update_guardians(&will_id, &owner, &vec![&env, g1.clone(), g2.clone(), g3.clone()]);
+    client.update_guardians(
+        &will_id,
+        &owner,
+        &vec![&env, g1.clone(), g2.clone(), g3.clone()],
+    );
 
     // Verify g1's vote does not count anymore
     assert!(

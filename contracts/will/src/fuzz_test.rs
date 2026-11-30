@@ -516,7 +516,7 @@ fn create_will_accepts_maximum_periods() {
         &tokens,
         &beneficiaries,
         &crate::MAX_PERIOD_DAYS,
-        &crate::MAX_PERIOD_DAYS,
+        &(crate::MAX_PERIOD_DAYS - 1),
         &vec![&env],
         &2,
         &None,

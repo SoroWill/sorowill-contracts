@@ -58,7 +58,7 @@ fn setup_with_guardian<'a>() -> (Env, WillContractClient<'a>, Address, u64, Addr
 
 /// Returns the payload of the single event whose topic is `(symbol, will_id)`.
 fn find_payload(env: &Env, symbol: soroban_sdk::Symbol, will_id: u64) -> Option<soroban_sdk::Val> {
-    env.events().all().iter().find_map(|event| {
+    env.events().all().events().iter().find_map(|event| {
         let t0: Result<soroban_sdk::Symbol, _> = event.1.get(0)?.try_into_val(env);
         let t1: Result<u64, _> = event.1.get(1)?.try_into_val(env);
         match (t0, t1) {

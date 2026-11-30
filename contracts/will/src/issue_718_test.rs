@@ -72,7 +72,7 @@ fn find_beneficiary_updated(env: &Env, will_id: u64) -> Option<BeneficiaryUpdate
     let topic = Symbol::new(env, "beneficiary_updated");
     let events = env.events().all();
     let mut found: Option<BeneficiaryUpdated> = None;
-    for event in events.all().iter() {
+    for event in events.events().iter() {
         if event.1.is_empty() {
             continue;
         }

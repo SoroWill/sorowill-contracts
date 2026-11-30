@@ -171,59 +171,71 @@ fn update_guardians_valid_shrink_then_cooldown_blocks_trigger() {
 // Issue #658: removed guardians' votes must not linger in the accumulator
 // ---------------------------------------------------------------------------
 
-/// Removing a guardian who had already voted must drop both `guardian_votes`
-/// and `guardian_vote_weight` so the remaining votes are the only ones counted.
+/// `update_guardians` unconditionally clears every vote recorded under the
+/// old guardian list, whether or not the removed guardian was the one who
+/// voted (#631, #702) — it never selectively preserves a survivor's vote.
 #[test]
 fn update_guardians_clears_votes_of_removed_voting_guardian() {
-    let (env, contract_id, owner, [g1, g2, g3], will_id) = setup_three_guardians_threshold_two();
+    let (env, contract_id, owner, [g1, _g2, g3], will_id) = setup_three_guardians_threshold_two();
     let client = WillContractClient::new(&env, &contract_id);
 
-    // Two guardians accept their role and cast votes.
+    // Clear the 7-day guardian-list cooldown set at create_will time.
+    env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
+
+    // A single guardian votes (weight 1, below threshold 2, so the will
+    // stays `Active` — a second vote here would reach quorum and trigger
+    // it, which would make the `update_guardians` call below fail with
+    // `WillNotActive`).
     client.accept_guardian_role(&will_id, &g1);
-    client.accept_guardian_role(&will_id, &g2);
     client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);
-    client.guardian_trigger(&will_id, &g2, &crate::GuardianVoteReason::Unreachable);
+    assert_eq!(client.get_will(&will_id).guardian_vote_weight, 1);
 
-    let will = client.get_will(&will_id);
-    assert_eq!(will.guardian_votes, 2);
-    assert_eq!(will.guardian_vote_weight, 2);
-
-    // Remove g2, who had voted. Only g1's vote should remain.
+    // Remove g2 (who never voted); g1's existing vote is cleared anyway.
     client.update_guardians(&will_id, &owner, &vec![&env, g1.clone(), g3.clone()]);
 
     let will = client.get_will(&will_id);
     assert_eq!(
-        will.guardian_votes, 1,
-        "removed guardian's vote must be dropped from guardian_votes"
+        will.guardian_votes, 0,
+        "update_guardians must clear every vote cast under the old list"
     );
     assert_eq!(
-        will.guardian_vote_weight, 1,
-        "removed guardian's weight must be dropped from guardian_vote_weight"
-    );
-    assert!(
-        will.guardian_vote_weight < will.guardian_threshold,
-        "quorum must no longer be satisfied after the voting guardian is removed"
+        will.guardian_vote_weight, 0,
+        "update_guardians must clear every vote weight cast under the old list"
     );
 }
 
-/// After a voting guardian is removed, a fresh vote from a remaining guardian
-/// must be required to reach the threshold again.
+/// After the guardian list changes, a fresh vote from each guardian is
+/// required to reach the threshold again — a vote cast before the change
+/// does not carry over (#631, #702).
 #[test]
 fn update_guardians_requires_new_vote_to_reach_quorum_after_removal() {
-    let (env, contract_id, owner, [g1, g2, g3], will_id) = setup_three_guardians_threshold_two();
+    let (env, contract_id, owner, [g1, _g2, g3], will_id) = setup_three_guardians_threshold_two();
     let client = WillContractClient::new(&env, &contract_id);
 
+    // Clear the 7-day guardian-list cooldown set at create_will time.
+    env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
+
     client.accept_guardian_role(&will_id, &g1);
-    client.accept_guardian_role(&will_id, &g2);
-    client.accept_guardian_role(&will_id, &g3);
     client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);
-    client.guardian_trigger(&will_id, &g2, &crate::GuardianVoteReason::Unreachable);
 
-    // Remove g2 (a voter); g1 remains with a single vote.
+    // Remove g2; g1's pre-existing vote is cleared by update_guardians.
     client.update_guardians(&will_id, &owner, &vec![&env, g1.clone(), g3.clone()]);
-    assert_eq!(client.get_will(&will_id).guardian_vote_weight, 1);
+    assert_eq!(client.get_will(&will_id).guardian_vote_weight, 0);
 
-    // g3 has not voted yet — their vote is needed to reach threshold = 2.
+    // `update_guardians` also resets the guardian-list cooldown, so fresh
+    // votes must wait for it to clear. It also resets every remaining
+    // guardian's consent back to Pending, so g1 must re-accept too.
+    env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
+    client.accept_guardian_role(&will_id, &g1);
+    client.accept_guardian_role(&will_id, &g3);
+
+    // Both remaining guardians must vote again from scratch to reach
+    // threshold = 2 — g1's earlier vote does not count toward it.
+    client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);
+    assert!(
+        client.get_will(&will_id).guardian_vote_weight
+            < client.get_will(&will_id).guardian_threshold
+    );
     client.guardian_trigger(&will_id, &g3, &crate::GuardianVoteReason::Unreachable);
     let will = client.get_will(&will_id);
     assert_eq!(will.guardian_votes, 2);
@@ -231,28 +243,29 @@ fn update_guardians_requires_new_vote_to_reach_quorum_after_removal() {
     assert!(will.guardian_vote_weight >= will.guardian_threshold);
 }
 
-/// Cancelling a vote by a guardian who is subsequently removed must not leave
-/// a stale entry in the accumulator.
+/// A vote cancelled before `update_guardians` runs must not resurface: the
+/// list change clears the (already-zeroed) accumulator regardless.
 #[test]
 fn update_guardians_clears_cancelled_vote_of_removed_guardian() {
     let (env, contract_id, owner, [g1, g2, g3], will_id) = setup_three_guardians_threshold_two();
     let client = WillContractClient::new(&env, &contract_id);
 
-    client.accept_guardian_role(&will_id, &g1);
-    client.accept_guardian_role(&will_id, &g2);
-    client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);
-    client.guardian_trigger(&will_id, &g2, &crate::GuardianVoteReason::Unreachable);
-    assert_eq!(client.get_will(&will_id).guardian_vote_weight, 2);
+    // Clear the 7-day guardian-list cooldown set at create_will time.
+    env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
 
-    // g2 cancels their vote, then is removed from the guardian list.
-    client.cancel_guardian_vote(&will_id, &g2);
+    client.accept_guardian_role(&will_id, &g1);
+    client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);
     assert_eq!(client.get_will(&will_id).guardian_vote_weight, 1);
 
-    client.update_guardians(&will_id, &owner, &vec![&env, g1.clone(), g3.clone()]);
+    // g1 cancels their own vote before being removed from the list.
+    client.cancel_guardian_vote(&will_id, &g1);
+    assert_eq!(client.get_will(&will_id).guardian_vote_weight, 0);
+
+    client.update_guardians(&will_id, &owner, &vec![&env, g2.clone(), g3.clone()]);
 
     let will = client.get_will(&will_id);
-    assert_eq!(will.guardian_votes, 1);
-    assert_eq!(will.guardian_vote_weight, 1);
+    assert_eq!(will.guardian_votes, 0);
+    assert_eq!(will.guardian_vote_weight, 0);
 }
 
 /// If the removed guardian was the only voter, the counts must drop to zero.
@@ -260,6 +273,9 @@ fn update_guardians_clears_cancelled_vote_of_removed_guardian() {
 fn update_guardians_zeroes_counts_when_only_voter_removed() {
     let (env, contract_id, owner, [g1, g2, g3], will_id) = setup_three_guardians_threshold_two();
     let client = WillContractClient::new(&env, &contract_id);
+
+    // Clear the 7-day guardian-list cooldown set at create_will time.
+    env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
 
     client.accept_guardian_role(&will_id, &g1);
     client.guardian_trigger(&will_id, &g1, &crate::GuardianVoteReason::Unreachable);

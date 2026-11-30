@@ -240,17 +240,20 @@ fn merge_wills_rejects_released_will() {
         &0,
     );
 
-    // Trigger will_b and advance past the grace period so it can be released.
+    // Advance past the check-in deadline, trigger will_b, then advance past
+    // the grace period so it can be released.
+    env.ledger().set_timestamp(1_700_000_000 + 90 * 86_400);
     client.trigger_will(&will_id_b, &None);
-    env.ledger().set_timestamp(1_700_000_000 + 90 * 86_400 + 7 * 86_400 + 1);
-    client.release_inheritance(&will_id_b);
+    env.ledger()
+        .set_timestamp(1_700_000_000 + 90 * 86_400 + 7 * 86_400 + 1);
+    client.release_inheritance(&will_id_b, &None);
 
     let stats_before = client.get_protocol_stats();
 
     let res = client.try_merge_wills(&owner, &will_id_a, &will_id_b);
     assert_eq!(
         res,
-        Err(Ok(crate::WillError::WillAlreadyReleased.into())),
+        Err(Ok(crate::WillError::WillNotBothActive.into())),
         "merging a released will must be rejected"
     );
 

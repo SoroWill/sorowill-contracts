@@ -69,9 +69,11 @@ fn boundary_second_only_owner_succeeds_and_release_is_rejected() {
     let t0 = env.ledger().timestamp();
     let will_id = create_one(&env, &client, &owner, &token);
 
-    env.ledger().set_timestamp(t0 + 91 * DAY);
+    // `trigger_time` anchors to the deadline itself (#457), so land exactly
+    // on it rather than a day past it.
+    env.ledger().set_timestamp(t0 + 90 * DAY);
     client.trigger_will(&will_id, &None);
-    let deadline = t0 + 91 * DAY + 7 * DAY;
+    let deadline = t0 + 90 * DAY + 7 * DAY;
 
     env.ledger().set_timestamp(deadline);
     let err = client

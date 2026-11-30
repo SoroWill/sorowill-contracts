@@ -68,7 +68,7 @@ fn create_will_rejects_contract_self_as_beneficiary() {
         &0,
     );
 
-    assert_eq!(result, Err(Ok(WillError::InvalidBeneficiaryAddress)));
+    assert_eq!(result, Err(Ok(WillError::InvalidBeneficiaryAddress.into())));
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn update_beneficiaries_rejects_contract_self() {
         ],
     );
 
-    assert_eq!(result, Err(Ok(WillError::InvalidBeneficiaryAddress)));
+    assert_eq!(result, Err(Ok(WillError::InvalidBeneficiaryAddress.into())));
 }
 
 // ── #703: SEP-41 token validation across entry points ──────────────────────
@@ -141,12 +141,16 @@ fn top_up_clone_and_batch_reject_non_sep41_token() {
 
     assert_eq!(
         client.try_top_up(&will_id, &owner, &fake_token, &500_i128),
-        Err(Ok(WillError::InvalidToken))
+        Err(Ok(WillError::InvalidToken.into()))
     );
 
     assert_eq!(
-        client.try_clone_will(&will_id, &owner, &vec![&env, (fake_token.clone(), 500_i128)]),
-        Err(Ok(WillError::InvalidToken))
+        client.try_clone_will(
+            &will_id,
+            &owner,
+            &vec![&env, (fake_token.clone(), 500_i128)]
+        ),
+        Err(Ok(WillError::InvalidToken.into()))
     );
 
     let batch_specs = vec![
@@ -158,13 +162,11 @@ fn top_up_clone_and_batch_reject_non_sep41_token() {
             7_u64,
             vec![&env],
             0_u32,
-            None,
-            0_u64,
         ),
     ];
     assert_eq!(
         client.try_batch_create_wills(&owner, &batch_specs),
-        Err(Ok(WillError::InvalidToken))
+        Err(Ok(WillError::InvalidToken.into()))
     );
 }
 
@@ -213,7 +215,7 @@ fn max_beneficiaries_full_lifecycle_and_overflow_rejection() {
             &None,
             &0,
         ),
-        Err(Ok(WillError::TooManyBeneficiaries))
+        Err(Ok(WillError::TooManyBeneficiaries.into()))
     );
 
     // Exactly MAX_BENEFICIARIES succeeds through create, trigger, and release.
@@ -231,7 +233,7 @@ fn max_beneficiaries_full_lifecycle_and_overflow_rejection() {
     );
 
     env.ledger().with_mut(|l| l.timestamp += 91 * DAY);
-    client.trigger_will(&will_id);
+    client.trigger_will(&will_id, &None);
     env.ledger().with_mut(|l| l.timestamp += 8 * DAY);
     client.release_inheritance(&will_id, &None);
 

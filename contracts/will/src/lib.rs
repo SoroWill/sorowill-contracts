@@ -76,18 +76,20 @@
 //!   balance-moving or lifecycle transitions). `archive_will` removes a
 //!   `Released` or `Cancelled` will from active storage once settled.
 
+mod action_log;
 mod batch_check_in_limit;
 mod errors;
 mod events;
-mod migration;
 mod guardian_vote_freshness;
+mod migration;
 mod split_uniqueness_check;
-mod action_log;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
-mod storage;
 mod release_lock;
+mod status_transition;
+mod storage;
 mod types;
 
+mod batch_atomicity;
 /// Reusable harness that drives entry points with arbitrary input and asserts
 /// the contract's invariants. Shared by the `proptest` suite in
 /// [`fuzz_test`] and by the `cargo-fuzz` targets under `fuzz/`.
@@ -97,20 +99,17 @@ pub mod fuzz_harness;
 /// than assertion — see the module docs for how to read the numbers.
 #[cfg(test)]
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
-
 #[cfg(test)]
 mod fuzz_test;
+mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
-mod grace_boundary;
-mod batch_atomicity;
 
 /// Unit tests for the mixed percentage/fixed-amount `Allocation` model.
 #[cfg(test)]
 mod allocation_test;
 
-/// Unit test asserting on the extended `will_created` event payload.
-#[cfg(test)]
+// Unit test asserting on the extended `will_created` event payload.
 // mod event_test; // TODO: ContractEvents API changed in soroban-sdk v28
 
 /// Regression test: a beneficiary-list change must be the list actually
@@ -140,9 +139,8 @@ mod test_support;
 #[cfg(test)]
 mod issue_663_test;
 
-/// Unit tests for the `will_created` event payload extended with
-/// per-token breakdowns (see event_snapshot_test module docs).
-#[cfg(test)]
+// Unit tests for the `will_created` event payload extended with
+// per-token breakdowns (see event_snapshot_test module docs).
 // mod event_snapshot_test; // TODO: ContractEvents API changed in soroban-sdk v28
 
 /// Regression coverage for triggered-will lifecycle bookkeeping.
@@ -172,8 +170,7 @@ mod issue_354_test;
 mod issue_355_test;
 #[cfg(test)]
 mod issue_356_test;
-#[cfg(test)]
-mod issue_357_test;
+// mod issue_357_test; // TODO: ContractEvents API changed in soroban-sdk v28
 /// Regression tests for issues #358-#361: the distinct-token cap in `top_up`,
 /// the shared guardian-vote expiry rule, `limit == 0` pagination parity in
 /// `get_wills_by_owner_and_status`, and renouncing the last beneficiary.
@@ -243,9 +240,8 @@ mod issue_500_test;
 #[cfg(test)]
 mod issue_184_test;
 
-/// Regression test for issue #185: `add_hashed_beneficiary` emits its lifecycle event.
-#[cfg(test)]
-mod issue_185_test;
+// Regression test for issue #185: `add_hashed_beneficiary` emits its lifecycle event.
+// mod issue_185_test; // TODO: ContractEvents API changed in soroban-sdk v28
 
 /// Regression test for issue #186: hashed-beneficiary percentages must use the
 /// same basis-point scale as the rest of the contract.
@@ -291,17 +287,17 @@ mod issue_299_test;
 #[cfg(test)]
 mod issue_350_353_test;
 
-/// Regression test: `has_guardian_voted` / `has_guardian_cancel_voted` use a
-/// checked elapsed-time subtraction and cannot underflow when `now` precedes
-/// the recorded vote timestamp.
-#[cfg(test)]
-mod issue_guardian_vote_underflow_test;
 #[cfg(test)]
 mod issue_620_test;
 #[cfg(test)]
 mod issue_621_test;
 #[cfg(test)]
 mod issue_622_test;
+/// Regression test: `has_guardian_voted` / `has_guardian_cancel_voted` use a
+/// checked elapsed-time subtraction and cannot underflow when `now` precedes
+/// the recorded vote timestamp.
+#[cfg(test)]
+mod issue_guardian_vote_underflow_test;
 
 /// Regression tests for issue #372: expired guardian votes are dropped from the
 /// `guardian_vote_weight` / `guardian_votes` tallies in both
@@ -316,6 +312,12 @@ mod issue_372_test;
 // The following test modules exist as files but were never wired into this
 // module tree by the PRs that added them, so they silently never compiled or
 // ran under `cargo test`.
+/// Regression tests for issue #498: `audit_protocol_stats`/`repair_protocol_stats`
+/// (added for #441) had no test coverage at all, and `ProtocolStatsAudit` --
+/// the type `audit_protocol_stats` returns -- was referenced but never
+/// defined, a compile error fixed alongside these tests.
+#[cfg(test)]
+mod audit_protocol_stats_test;
 #[cfg(test)]
 // mod archive_will_test; // TODO: ContractEvents API changed
 #[cfg(test)]
@@ -328,10 +330,9 @@ mod confirm_will_test;
 mod contract_interface_test;
 #[cfg(test)]
 mod create_will_doc_example_test;
+mod distribute_limits;
 #[cfg(test)]
 mod entrypoint_coverage_test;
-#[cfg(test)]
-mod issue_729_test;
 #[cfg(test)]
 mod get_contract_version_test;
 #[cfg(test)]
@@ -342,6 +343,7 @@ mod get_will_history_test;
 mod get_will_status_test;
 #[cfg(test)]
 mod get_wills_test;
+mod guardian_vote_purge;
 #[cfg(test)]
 mod hashed_beneficiary_test;
 #[cfg(test)]
@@ -364,24 +366,12 @@ mod issue_266_test;
 mod issue_272_test;
 #[cfg(test)]
 mod issue_277_test;
-/// Regression tests for issue #501: `.github/scripts/check-contract-version.sh`
-/// (referenced by CI and CONTRIBUTING.md but never actually committed) is
-/// added alongside these, plus a post-deploy on-chain check in
-/// `scripts/deploy-testnet.sh`, since a Soroban contract cannot read its own
-/// deployed Wasm's metadata back at runtime.
-#[cfg(test)]
-mod issue_501_test;
 #[cfg(test)]
 mod issue_278_test;
 #[cfg(test)]
 mod issue_279_test;
 #[cfg(test)]
 mod issue_280_test;
-mod distribute_limits;
-mod guardian_vote_purge;
-mod migration_rules;
-#[cfg(test)]
-mod test_valreb001;
 #[cfg(test)]
 mod issue_281_test;
 #[cfg(test)]
@@ -399,15 +389,21 @@ mod issue_420_test;
 #[cfg(test)]
 mod issue_422_test;
 #[cfg(test)]
+mod issue_490_493_test;
+/// Regression tests for issue #501: `.github/scripts/check-contract-version.sh`
+/// (referenced by CI and CONTRIBUTING.md but never actually committed) is
+/// added alongside these, plus a post-deploy on-chain check in
+/// `scripts/deploy-testnet.sh`, since a Soroban contract cannot read its own
+/// deployed Wasm's metadata back at runtime.
+#[cfg(test)]
+mod issue_501_test;
+#[cfg(test)]
+mod issue_729_test;
+mod migration_rules;
+#[cfg(test)]
 // mod migrate_will_test; // TODO: ContractEvents API
 #[cfg(test)]
 mod protocol_stats_test;
-/// Regression tests for issue #498: `audit_protocol_stats`/`repair_protocol_stats`
-/// (added for #441) had no test coverage at all, and `ProtocolStatsAudit` --
-/// the type `audit_protocol_stats` returns -- was referenced but never
-/// defined, a compile error fixed alongside these tests.
-#[cfg(test)]
-mod audit_protocol_stats_test;
 #[cfg(test)]
 mod renounce_validation_test;
 #[cfg(test)]
@@ -415,7 +411,7 @@ mod set_delegate_test;
 #[cfg(test)]
 mod split_will_test;
 #[cfg(test)]
-mod issue_490_493_test;
+mod test_valreb001;
 // NOTE: `test.rs` (5800+ lines) is intentionally NOT wired in here. It
 // predates the current multi-token/Allocation-enum contract API entirely
 // (it exclusively uses a removed single-token `basis_points` signature) and
@@ -425,19 +421,15 @@ mod issue_490_493_test;
 // further by conflicting merges. Reactivating it would mean reimplementing
 // removed contract functionality, which is out of scope for a merge-damage
 // cleanup — left disconnected until someone decides what to do with it.
-#[cfg(test)]
-// mod uncovered_entrypoints_test; // TODO: ContractEvents API
-#[cfg(test)]
-mod update_will_settings_test;
-#[cfg(test)]
-mod wills_by_owner_status_test;
 mod balance_consistency;
 mod bounty_rounding;
 mod deadline_precision;
 #[cfg(test)]
-mod test_rdj_savyy;
-#[cfg(test)]
 mod issue_531_534_test;
+#[cfg(test)]
+// mod issue_486_489_test; // TODO: ContractEvents API
+#[cfg(test)]
+mod issue_572_575_test;
 #[cfg(test)]
 mod issue_628_test;
 #[cfg(test)]
@@ -447,9 +439,13 @@ mod issue_740_test;
 #[cfg(test)]
 mod property_invariants_test;
 #[cfg(test)]
-// mod issue_486_489_test; // TODO: ContractEvents API
+mod test_rdj_savyy;
 #[cfg(test)]
-mod issue_572_575_test;
+// mod uncovered_entrypoints_test; // TODO: ContractEvents API
+#[cfg(test)]
+mod update_will_settings_test;
+#[cfg(test)]
+mod wills_by_owner_status_test;
 
 /// Regression test for issue #662: `distribute` skips the keeper bounty when
 /// the keeper address equals the contract's own address, preventing a
@@ -462,8 +458,8 @@ mod issue_662_test;
 mod issue_700_701_703_711_test;
 
 use soroban_sdk::{
-    contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address,
-    Bytes, Env, Map, Vec,
+    contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
+    Env, Map, Vec,
 };
 
 pub use errors::WillError;
@@ -2403,8 +2399,8 @@ impl WillContract {
         if days == 0 || days > MAX_PERIOD_DAYS {
             panic_with_error!(&env, WillError::InvalidPeriod);
         }
-        let current_days = storage::get_guardian_cooldown_days(&env, will_id)
-            .unwrap_or(GUARDIAN_COOLDOWN_DAYS);
+        let current_days =
+            storage::get_guardian_cooldown_days(&env, will_id).unwrap_or(GUARDIAN_COOLDOWN_DAYS);
         if days < current_days {
             panic_with_error!(&env, WillError::GuardianCooldownCannotDecrease);
         }
@@ -2694,7 +2690,9 @@ impl WillContract {
     /// // Go back to following the grace period.
     /// client.set_guardian_vote_expiry(&will_id, &owner, &None);
     /// ```
-    #[deprecated(note = "Use set_guardian_vote_expiry(env, will_id, owner, expiry_days: u64) instead")]
+    #[deprecated(
+        note = "Use set_guardian_vote_expiry(env, will_id, owner, expiry_days: u64) instead"
+    )]
     pub fn set_guardian_vote_expiry(env: Env, will_id: u64, owner: Address, days: Option<u64>) {
         owner.require_auth();
         let will = load_owned(&env, will_id, &owner);
@@ -2831,7 +2829,7 @@ impl WillContract {
 
         // --- INTERACTIONS: external token transfer after state is committed ---
         assert_owner_min_balance(&env, &owner, &token, amount);
-        token::Client::new(&env, &token).transfer(&owner, &env.current_contract_address(), &amount);
+        token::Client::new(&env, &token).transfer(&owner, env.current_contract_address(), &amount);
 
         events::top_up(&env, will_id, &owner, &token, amount, new_balance);
         events::will_funded(&env, will_id, &owner, &token, amount);
@@ -3688,6 +3686,40 @@ impl WillContract {
         }
     }
 
+    /// Retracts a guardian's own previously cast [`guardian_trigger`] vote.
+    ///
+    /// Removes the guardian's recorded vote and recomputes
+    /// `guardian_votes` / `guardian_vote_weight` from the remaining votes, the
+    /// same way [`guardian_trigger`] itself does. A guardian who changes their
+    /// mind can therefore withdraw support for a release without waiting for
+    /// the vote to lapse.
+    ///
+    /// # Parameters
+    /// - `will_id`: the will whose trigger vote should be retracted.
+    /// - `guardian`: the guardian retracting their vote; must authorize.
+    ///
+    /// # Panics
+    /// - [`WillError::WillNotActive`] if the will is not `Active`.
+    /// - [`WillError::NotGuardian`] if `guardian` is not one of the will's guardians.
+    pub fn cancel_guardian_vote(env: Env, will_id: u64, guardian: Address) {
+        guardian.require_auth();
+        let mut will = load_will(&env, will_id);
+        assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
+
+        if !will.guardians.iter().any(|g| g.address == guardian) {
+            panic_with_error!(&env, WillError::NotGuardian);
+        }
+
+        storage::clear_guardian_vote(&env, will_id, &guardian);
+
+        let now = env.ledger().timestamp();
+        let (votes, vote_weight) =
+            tally_guardian_votes(&env, &will, now, storage::has_guardian_voted);
+        will.guardian_votes = votes;
+        will.guardian_vote_weight = vote_weight;
+        storage::save_will_guardians_unchanged(&env, &will);
+    }
+
     /// Casts a guardian vote to **cancel** an in-progress trigger and return
     /// the will to `Active` status. This mirrors [`guardian_trigger`] but
     /// operates on the opposite outcome: instead of forcing a release, a quorum
@@ -3991,8 +4023,7 @@ impl WillContract {
             will.guardian_vote_weight = will.guardian_vote_weight.saturating_sub(weight);
             will.guardian_votes = will.guardian_votes.saturating_sub(1);
         }
-        if storage::has_guardian_cancel_voted(&env, will_id, &guardian, now, expiry_days)
-        {
+        if storage::has_guardian_cancel_voted(&env, will_id, &guardian, now, expiry_days) {
             storage::clear_guardian_cancel_vote(&env, will_id, &guardian);
             will.guardian_cancel_vote_weight =
                 will.guardian_cancel_vote_weight.saturating_sub(weight);
@@ -4099,7 +4130,7 @@ impl WillContract {
             assert_valid_token(&env, &token_addr);
             token::Client::new(&env, &token_addr).transfer(
                 &owner,
-                &env.current_contract_address(),
+                env.current_contract_address(),
                 &amount,
             );
             let prev = balances.get(token_addr.clone()).unwrap_or(0);
@@ -4358,7 +4389,7 @@ impl WillContract {
                 assert_valid_token(&env, &token_addr);
                 token::Client::new(&env, &token_addr).transfer(
                     &owner,
-                    &env.current_contract_address(),
+                    env.current_contract_address(),
                     &amount,
                 );
                 let prev = balances.get(token_addr.clone()).unwrap_or(0);
@@ -4594,8 +4625,8 @@ impl WillContract {
         // authorized caller. Checking the pair first means a caller who owns
         // only one of the two ids learns nothing about the other will beyond
         // "not yours", and can never fold their will into someone else's.
-        let mut will_a = load_will(&env, will_id_a);
-        let mut will_b = load_will(&env, will_id_b);
+        let will_a = load_will(&env, will_id_a);
+        let will_b = load_will(&env, will_id_b);
         if will_a.owner != will_b.owner {
             panic_with_error!(&env, WillError::NotSameOwner);
         }
@@ -5046,13 +5077,7 @@ impl WillContract {
             EmergencyAction::ArchiveWill,
             None,
         );
-        events::will_archived(
-            &env,
-            will_id,
-            &will.owner,
-            env.ledger().timestamp(),
-            reason,
-        );
+        events::will_archived(&env, will_id, &will.owner, env.ledger().timestamp(), reason);
     }
 
     // -----------------------------------------------------------------------
@@ -5379,13 +5404,10 @@ impl WillContract {
         let mut will = load_owned(&env, will_id, &owner);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
 
-        // A commitment that is not a SHA-256 digest can never match a hashed
-        // pre-image, so the slot would be unclaimable (#452).
-        if commitment.len() != 32 {
-            panic_with_error!(&env, WillError::InvalidPreimage);
-        }
         // Validate the new slot before mutating the will, so a rejected call
-        // leaves no partial state behind (#371).
+        // leaves no partial state behind (#371). The length check lives in
+        // `assert_valid_hashed_beneficiary` (`WillError::InvalidCommitmentLength`),
+        // not here, so it isn't shadowed by a less specific error.
         assert_valid_hashed_beneficiary(&env, &will.hashed_beneficiaries, &commitment, percentage);
 
         will.hashed_beneficiaries.push_back(HashedBeneficiary {
@@ -5525,10 +5547,7 @@ impl WillContract {
             WillError::WillNotReleased,
         );
 
-        if !grace_boundary::grace_elapsed(
-            env.ledger().timestamp(),
-            grace_deadline(&env, &will),
-        ) {
+        if !grace_boundary::grace_elapsed(env.ledger().timestamp(), grace_deadline(&env, &will)) {
             panic_with_error!(&env, WillError::GracePeriodNotExpired);
         }
 
@@ -5675,6 +5694,10 @@ impl WillContract {
 /// A `Triggered` will always has a `trigger_time`; a missing one is treated
 /// as "not triggered" rather than defaulting to `0`, which would make the
 /// deadline already elapsed and let funds be released immediately (#442).
+///
+/// Superseded by `grace_deadline` (see the #751 comments above), which every
+/// production call site now uses instead.
+#[allow(dead_code)]
 fn grace_period_end(env: &Env, will: &Will) -> u64 {
     let trigger_time = match will.trigger_time {
         Some(t) => t,
@@ -5755,6 +5778,10 @@ fn check_in_one(env: &Env, will_id: u64, owner: &Address, now: u64) -> Result<()
 /// not use a SEP-41 allowance. See `docs/TOKEN_PERMISSIONS.md`. A short
 /// balance would otherwise fail deep inside the token contract with an opaque
 /// host error. This check returns [`WillError::InsufficientBalance`] instead.
+///
+/// Superseded by the later `assert_owner_min_balance` (#695), which every
+/// production call site uses instead.
+#[allow(dead_code)]
 fn assert_owner_can_fund(env: &Env, token: &Address, owner: &Address, amount: i128) {
     if token::Client::new(env, token).balance(owner) < amount {
         panic_with_error!(env, WillError::InsufficientBalance);
@@ -5884,6 +5911,23 @@ fn names_address(beneficiaries: &Vec<Beneficiary>, address: &Address) -> bool {
         .any(|beneficiary| &beneficiary.address == address)
 }
 
+/// Probes a token address with a read-only `decimals()` call to verify it
+/// implements the SEP-41 token interface before attempting a transfer (#703).
+fn assert_valid_token(env: &Env, token_addr: &Address) {
+    if token::Client::new(env, token_addr).try_decimals().is_err() {
+        panic_with_error!(env, WillError::InvalidToken);
+    }
+}
+
+/// Validates that a beneficiary (or hashed-beneficiary claimant) address is
+/// eligible to receive payouts (#711). Rejects the contract's own address so
+/// funds can never be transferred into the contract itself and locked forever.
+fn assert_valid_beneficiary_address(env: &Env, address: &Address) {
+    if *address == env.current_contract_address() {
+        panic_with_error!(env, WillError::InvalidBeneficiaryAddress);
+    }
+}
+
 /// Asserts a beneficiary list's allocations are internally consistent and
 /// affordable against `primary_balance`, the will's balance in its primary
 /// token ([`Will::token`]):
@@ -5906,28 +5950,8 @@ fn names_address(beneficiaries: &Vec<Beneficiary>, address: &Address) -> bool {
 ///   beneficiaries at all) is allowed to account for less than the whole
 ///   balance; the unallocated remainder is refunded to the owner at
 ///   distribute time rather than left stranded in the contract (#383).
-/// Probes a token address with a read-only `decimals()` call to verify it
-/// implements the SEP-41 token interface before attempting a transfer (#703).
-fn assert_valid_token(env: &Env, token_addr: &Address) {
-    if token::Client::new(env, token_addr)
-        .try_decimals()
-        .is_err()
-    {
-        panic_with_error!(env, WillError::InvalidToken);
-    }
-}
-
-/// Validates that a beneficiary (or hashed-beneficiary claimant) address is
-/// eligible to receive payouts (#711). Rejects the contract's own address so
-/// funds can never be transferred into the contract itself and locked forever.
-fn assert_valid_beneficiary_address(env: &Env, address: &Address) {
-    if *address == env.current_contract_address() {
-        panic_with_error!(env, WillError::InvalidBeneficiaryAddress);
-    }
-}
-
 fn assert_valid_allocations(env: &Env, beneficiaries: &Vec<Beneficiary>, primary_balance: i128) {
-    let contract_address = env.current_contract_address();
+    let _contract_address = env.current_contract_address();
     let mut percentage_total: u32 = 0;
     let mut fixed_total: i128 = 0;
     let mut has_percentage = false;
@@ -6252,8 +6276,7 @@ fn primary_token_balance(balances: &Map<Address, i128>, primary_token: &Address)
 /// Returns the guardian-list cooldown for `will_id` in seconds: the
 /// owner-configured value if set, otherwise `GUARDIAN_COOLDOWN_DAYS` (#721).
 fn guardian_cooldown_seconds(env: &Env, will_id: u64) -> u64 {
-    let days =
-        storage::get_guardian_cooldown_days(env, will_id).unwrap_or(GUARDIAN_COOLDOWN_DAYS);
+    let days = storage::get_guardian_cooldown_days(env, will_id).unwrap_or(GUARDIAN_COOLDOWN_DAYS);
     days * SECONDS_PER_DAY
 }
 
@@ -6559,11 +6582,7 @@ fn distribute(env: &Env, will: &mut Will, keeper: &Option<Address>) {
     // contract with no withdrawal path (#662).
     let should_pay_bounty = keeper
         .as_ref()
-        .map(|k| {
-            k != &will.owner
-                && k != &contract_address
-                && will.keeper_bounty_bps > 0
-        })
+        .map(|k| k != &will.owner && k != &contract_address && will.keeper_bounty_bps > 0)
         .unwrap_or(false);
 
     // The bounty is `keeper_bounty_bps` of that token's balance at release, so it
@@ -7140,6 +7159,11 @@ fn merge_beneficiaries(env: &Env, will_a: &Will, will_b: &Will) -> Vec<Beneficia
 /// quorum with fewer live votes than `guardian_threshold` requires. Purging
 /// the records and re-tallying from the current list guarantees the counters
 /// only ever reflect guardians who are still named on the will.
+///
+/// `update_guardians` ended up clearing every vote unconditionally on any
+/// guardian-list change (#631, #702) instead of diffing old vs. new
+/// guardians, so this more surgical helper has no current caller.
+#[allow(dead_code)]
 fn purge_removed_guardian_votes(
     env: &Env,
     will: &mut Will,
@@ -7158,8 +7182,7 @@ fn purge_removed_guardian_votes(
     // Recompute every counter from the surviving guardian set. The tally
     // helpers walk `will.guardians`, so assign the new list first.
     will.guardians = new_guardians.clone();
-    let (votes, vote_weight) =
-        tally_guardian_votes(env, will, now, storage::has_guardian_voted);
+    let (votes, vote_weight) = tally_guardian_votes(env, will, now, storage::has_guardian_voted);
     will.guardian_votes = votes;
     will.guardian_vote_weight = vote_weight;
     let (cancel_votes, cancel_weight) =

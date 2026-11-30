@@ -49,7 +49,10 @@ fn last_beneficiary_absorbs_rounding_remainder() {
 
     let last = total - first - second;
     assert_eq!(last, 3_337);
-    assert!(last >= last_floor, "absorbed remainder must not be negative");
+    assert!(
+        last >= last_floor,
+        "absorbed remainder must not be negative"
+    );
     assert_eq!(first + second + last, total);
 }
 

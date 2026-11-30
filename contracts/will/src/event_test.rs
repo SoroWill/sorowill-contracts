@@ -67,7 +67,7 @@ fn will_created_event_includes_full_beneficiary_list() {
 
     let events = env.events().all();
     let mut found = false;
-    for event in events.iter() {
+    for event in events.events().iter() {
         if event.1.is_empty() {
             continue;
         }
@@ -147,7 +147,7 @@ fn will_created_event_with_guardians_included() {
 
     let events = env.events().all();
     let mut found = false;
-    for event in events.iter() {
+    for event in events.events().iter() {
         if event.1.is_empty() {
             continue;
         }

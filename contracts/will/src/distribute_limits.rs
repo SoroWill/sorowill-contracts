@@ -31,6 +31,13 @@ use crate::errors::WillError;
 use crate::MAX_RELEASE_PAYOUTS;
 
 /// Basis-point denominator used for percentage share math.
+///
+/// Every production percentage-share computation in `lib.rs` divides by the
+/// literal `10_000` directly (never a variable divisor), so this constant and
+/// the `checked_div`/`checked_div_or_error` helpers below have no current
+/// call site; kept, with their own tests, as the safe-division primitives
+/// for issue #802 in case a variable-divisor path is added later.
+#[allow(dead_code)]
 pub(crate) const BPS_DENOMINATOR: i128 = 10_000;
 
 /// Pre-flight check run at the top of `distribute` (#597): rejects a release
@@ -55,6 +62,7 @@ pub(crate) fn assert_payout_budget(env: &Env, beneficiaries: u32, tokens: u32) {
 /// Returns `None` when the divisor is zero so callers can surface
 /// [`WillError::DivisionByZero`] through their own error path; use
 /// [`checked_div_or_error`] to panic with that error directly.
+#[allow(dead_code)]
 pub(crate) fn checked_div(numerator: i128, divisor: i128) -> Option<i128> {
     if divisor == 0 {
         return None;
@@ -64,6 +72,7 @@ pub(crate) fn checked_div(numerator: i128, divisor: i128) -> Option<i128> {
 
 /// Divides `numerator` by `divisor`, panicking with
 /// [`WillError::DivisionByZero`] when the divisor is zero (#802).
+#[allow(dead_code)]
 pub(crate) fn checked_div_or_error(env: &Env, numerator: i128, divisor: i128) -> i128 {
     match checked_div(numerator, divisor) {
         Some(quotient) => quotient,
@@ -114,8 +123,8 @@ mod tests {
     #[test]
     fn checked_div_or_error_panics_on_zero_divisor() {
         let env = Env::default();
-        let result = env.try_invoke_contract::<i128, WillError, _>(
-            &env.register_contract(None, ZeroDivProbe),
+        let result = env.try_invoke_contract::<i128, WillError>(
+            &env.register(ZeroDivProbe, ()),
             &soroban_sdk::symbol_short!("probe"),
             soroban_sdk::vec![&env],
         );

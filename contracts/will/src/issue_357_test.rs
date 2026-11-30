@@ -61,7 +61,7 @@ fn setup() -> (Env, Address, Address, u64, u64) {
 /// `update_periods` just emitted.
 fn emitted_next_deadline(env: &Env) -> u64 {
     let events = env.events().all();
-    let last = events.last().expect("update_periods must emit an event");
+    let last = events.events().last().expect("update_periods must emit an event");
     assert_eq!(last.1, (symbol_short!("periodu"), 1_u64).into_val(env));
     // Payload order matches `events::periods_updated`:
     // (owner, checkin_period_days, grace_period_days, next_deadline).
@@ -131,7 +131,10 @@ fn emitted_deadline_matches_the_instant_trigger_will_becomes_available() {
     assert_eq!(deadline, created_at + 10 * DAY);
 
     env.ledger().set_timestamp(deadline - 1);
-    let err = client.try_trigger_will(&will_id, &None).unwrap_err().unwrap();
+    let err = client
+        .try_trigger_will(&will_id, &None)
+        .unwrap_err()
+        .unwrap();
     assert_eq!(err, WillError::CheckinNotDue.into());
 
     env.ledger().set_timestamp(deadline);

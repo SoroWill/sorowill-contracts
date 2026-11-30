@@ -24,7 +24,9 @@ fn history_trim_keeps_the_newest_entries() {
 
     let owner = Address::generate(&env);
     let beneficiary = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
 
     let contract_id = env.register(WillContract, ());

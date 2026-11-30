@@ -22,7 +22,9 @@ fn triggered_will() -> (Env, Address, Address, u64, u64) {
 
     let owner = Address::generate(&env);
     let beneficiary = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
 
     let contract_id = env.register(WillContract, ());
@@ -60,5 +62,5 @@ fn emergency_checkin_is_refused_after_release() {
     client.release_inheritance(&will_id, &None);
 
     let result = client.try_emergency_checkin(&will_id, &owner);
-    assert_eq!(result, Err(Ok(WillError::WillNotTriggered)));
+    assert_eq!(result, Err(Ok(WillError::WillNotTriggered.into())));
 }

@@ -57,12 +57,15 @@ fn top_up_is_accepted_for_a_triggered_will_within_grace() {
 
     // Missed check-in at 90 days -> triggered at 91 days; grace runs to 97 days.
     env.ledger().with_mut(|l| l.timestamp += 91 * DAY);
-    client.trigger_will(&will_id);
+    client.trigger_will(&will_id, &None);
 
     client.top_up(&will_id, &owner, &token_address, &1_000);
 
     let will = client.get_will(&will_id);
-    assert_eq!(will.balances.get(token_address.clone()), Some(1_000_000 + 1_000));
+    assert_eq!(
+        will.balances.get(token_address.clone()),
+        Some(1_000_000 + 1_000)
+    );
 }
 
 #[test]

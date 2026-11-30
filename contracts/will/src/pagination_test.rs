@@ -179,14 +179,14 @@ fn pagination_rejects_malformed_cursor() {
         );
     }
 
-    // A cursor that does not correspond to any valid will id must be rejected
-    // with an error rather than panicking.
+    // The cursor is a value bound ("ids strictly greater than this"), not a
+    // position, so one at or beyond the largest indexed id is well-defined
+    // and simply yields an empty page rather than an error (#492).
     let result = client.try_get_wills_by_beneficiary(&beneficiary, &Some(u64::MAX), &10);
-    assert!(result.is_err());
+    assert_eq!(result, Ok(Ok(soroban_sdk::Vec::new(&env))));
 
-    // The owner listing must also reject malformed cursors.
     let result = client.try_get_wills_by_owner(&owner, &Some(u64::MAX), &10);
-    assert!(result.is_err());
+    assert_eq!(result, Ok(Ok(soroban_sdk::Vec::new(&env))));
 }
 
 #[test]

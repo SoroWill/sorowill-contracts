@@ -11,11 +11,12 @@ pub enum BountyRoundingError {
 
 /// Divide `amount` by `divisor`, returning a descriptive error instead of
 /// panicking when `divisor` is zero.
-pub fn safe_divide(
-    _env: &Env,
-    amount: i128,
-    divisor: i128,
-) -> Result<i128, BountyRoundingError> {
+///
+/// Only reached today from the test/fuzzing-only `distribute_with_dust`
+/// below (via `collect_dust`); kept, with its own tests, as the safe-division
+/// primitive this module is specified against.
+#[allow(dead_code)]
+pub fn safe_divide(_env: &Env, amount: i128, divisor: i128) -> Result<i128, BountyRoundingError> {
     if divisor == 0 {
         return Err(BountyRoundingError::DivisionByZero);
     }
@@ -26,6 +27,7 @@ pub fn safe_divide(
 ///
 /// Returns `BountyRoundingError::DivisionByZero` when `recipients` is zero
 /// rather than panicking.
+#[allow(dead_code)]
 pub fn per_recipient_share(
     env: &Env,
     total: i128,
@@ -34,10 +36,84 @@ pub fn per_recipient_share(
     safe_divide(env, total, recipients)
 }
 
+/// Keeper bounty rounding (#595).
+///
+/// # Direction
+///
+/// The bounty is `floor(balance * keeper_bounty_bps / 10_000)`, computed in
+/// integer arithmetic through [`crate::proportional_share`] (no floating
+/// point, no overflow of the intermediate product). Rounding is therefore
+/// always **down**, in favour of the beneficiaries: the keeper never receives
+/// more than the configured fraction.
+///
+/// # Dust
+///
+/// The fractional remainder (strictly less than one token unit) is never
+/// lost or sent to the keeper. It stays in the amount available to the
+/// beneficiaries; the last percentage beneficiary absorbs the integer-division
+/// remainder, and a FixedAmount-only will refunds the leftover to the owner
+/// (#383). When `balance * bps < 10_000` the bounty is 0 and the whole
+/// balance is distributed.
+///
+/// Returns the keeper bounty for `balance` at `bps` basis points, rounded
+/// down.
+pub fn keeper_bounty(balance: i128, bps: u32) -> i128 {
+    crate::proportional_share(balance, bps)
+}
+
+/// Collects the dust left over after distributing `shares` out of `total`.
+///
+/// Each share is expected to have been rounded down, so the sum of `shares`
+/// is at most `total`. The returned dust is `total - sum(shares)` and is
+/// always non-negative. A negative result (shares over-allocated) is clamped
+/// to zero so callers never distribute more than `total`.
+///
+/// Only called from the test/fuzzing-only `distribute_with_dust` below; kept,
+/// with its own tests, since production dust handling is done inline in
+/// `lib.rs`'s distribution path.
+#[allow(dead_code)]
+pub fn collect_dust(total: i128, shares: &[i128]) -> i128 {
+    let distributed: i128 = shares.iter().copied().sum();
+    let dust = total - distributed;
+    if dust > 0 {
+        dust
+    } else {
+        0
+    }
+}
+
+/// Distributes `total` across `shares`, adding the collected dust to the last
+/// share so no sub-unit amount is stranded in the contract.
+///
+/// Returns the adjusted shares. When `shares` is empty the whole `total` is
+/// returned as a single dust entry so the caller can refund it to the owner.
+#[cfg(any(test, feature = "fuzzing"))]
+pub fn distribute_with_dust(total: i128, shares: &[i128]) -> std::vec::Vec<i128> {
+    let mut adjusted = shares.to_vec();
+    let dust = collect_dust(total, shares);
+    if adjusted.is_empty() {
+        if dust > 0 {
+            adjusted.push(dust);
+        }
+        return adjusted;
+    }
+    if dust > 0 {
+        let last = adjusted.len() - 1;
+        adjusted[last] += dust;
+    }
+    // Dust prevention invariant: the distributed shares must account for the
+    // full distributable amount, leaving nothing stranded.
+    let distributed: i128 = adjusted.iter().copied().sum();
+    debug_assert_eq!(
+        distributed, total,
+        "dust prevention: shares must sum to total"
+    );
+    adjusted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::Env;
 
     #[test]
     fn safe_divide_returns_error_on_zero_divisor() {
@@ -64,52 +140,6 @@ mod tests {
         let env = Env::default();
         assert_eq!(per_recipient_share(&env, 100, 5), Ok(20));
     }
-}
-
-/// Collects the dust left over after distributing `shares` out of `total`.
-///
-/// Each share is expected to have been rounded down, so the sum of `shares`
-/// is at most `total`. The returned dust is `total - sum(shares)` and is
-/// always non-negative. A negative result (shares over-allocated) is clamped
-/// to zero so callers never distribute more than `total`.
-pub fn collect_dust(total: i128, shares: &[i128]) -> i128 {
-    let distributed: i128 = shares.iter().copied().sum();
-    let dust = total - distributed;
-    if dust > 0 {
-        dust
-    } else {
-        0
-    }
-}
-
-/// Distributes `total` across `shares`, adding the collected dust to the last
-/// share so no sub-unit amount is stranded in the contract.
-///
-/// Returns the adjusted shares. When `shares` is empty the whole `total` is
-/// returned as a single dust entry so the caller can refund it to the owner.
-pub fn distribute_with_dust(total: i128, shares: &[i128]) -> Vec<i128> {
-    let mut adjusted = shares.to_vec();
-    let dust = collect_dust(total, shares);
-    if adjusted.is_empty() {
-        if dust > 0 {
-            adjusted.push(dust);
-        }
-        return adjusted;
-    }
-    if dust > 0 {
-        let last = adjusted.len() - 1;
-        adjusted[last] += dust;
-    }
-    // Dust prevention invariant: the distributed shares must account for the
-    // full distributable amount, leaving nothing stranded.
-    let distributed: i128 = adjusted.iter().copied().sum();
-    debug_assert_eq!(distributed, total, "dust prevention: shares must sum to total");
-    adjusted
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     #[test]
     fn keeper_bounty_rounds_down() {

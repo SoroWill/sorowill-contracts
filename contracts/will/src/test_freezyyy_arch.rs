@@ -16,7 +16,7 @@ fn release_inheritance_rejected_while_lock_held() {
 
     env.as_contract(&contract_id, || release_lock::acquire(&env, 999));
     let res = client.try_release_inheritance(&999, &None);
-    assert_eq!(res, Err(Ok(WillError::ReleaseInProgress)));
+    assert_eq!(res, Err(Ok(WillError::ReleaseInProgress.into())));
 }
 
 #[test]

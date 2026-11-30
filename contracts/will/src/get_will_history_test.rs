@@ -199,9 +199,11 @@ fn history_shorter_than_the_cap_is_returned_whole() {
 
     cycle(&env, &client, &owner, will_id, 3);
 
-    // 1 create + 2 per round (trigger, emerg) = 7, comfortably under the cap.
+    // 1 create + 3 per round (check_in, trigger, emerg) = 10, comfortably
+    // under the cap. `check_in` logs its own same-status trail entry (#500)
+    // alongside the two status-changing ones.
     let history = client.get_will_history(&will_id);
-    assert_eq!(history.len(), 7);
+    assert_eq!(history.len(), 10);
     assert_eq!(actions(&history).get(0).unwrap(), symbol_short!("create"));
 }
 

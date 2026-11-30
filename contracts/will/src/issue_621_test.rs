@@ -22,8 +22,12 @@ fn rounding_leaves_no_dust_across_two_tokens() {
     env.ledger().set_timestamp(1_700_000_000);
 
     let owner = Address::generate(&env);
-    let token_a = env.register_stellar_asset_contract_v2(owner.clone()).address();
-    let token_b = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token_a = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
+    let token_b = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     // Amounts that three-way percentage splits cannot divide evenly.
     StellarAssetClient::new(&env, &token_a).mint(&owner, &1_000_007);
     StellarAssetClient::new(&env, &token_b).mint(&owner, &13);
@@ -36,9 +40,18 @@ fn rounding_leaves_no_dust_across_two_tokens() {
     let b3 = Address::generate(&env);
     let beneficiaries: SorobanVec<Beneficiary> = vec![
         &env,
-        Beneficiary { address: b1.clone(), allocation: Allocation::Percentage(3_333) },
-        Beneficiary { address: b2.clone(), allocation: Allocation::Percentage(3_333) },
-        Beneficiary { address: b3.clone(), allocation: Allocation::Percentage(3_334) },
+        Beneficiary {
+            address: b1.clone(),
+            allocation: Allocation::Percentage(3_333),
+        },
+        Beneficiary {
+            address: b2.clone(),
+            allocation: Allocation::Percentage(3_333),
+        },
+        Beneficiary {
+            address: b3.clone(),
+            allocation: Allocation::Percentage(3_334),
+        },
     ];
     let tokens = vec![
         &env,
@@ -74,6 +87,14 @@ fn rounding_leaves_no_dust_across_two_tokens() {
         13,
         "token B must be paid out in full"
     );
-    assert_eq!(a.balance(&contract_id), 0, "no token A dust may stay in the contract");
-    assert_eq!(b.balance(&contract_id), 0, "no token B dust may stay in the contract");
+    assert_eq!(
+        a.balance(&contract_id),
+        0,
+        "no token A dust may stay in the contract"
+    );
+    assert_eq!(
+        b.balance(&contract_id),
+        0,
+        "no token B dust may stay in the contract"
+    );
 }

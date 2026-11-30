@@ -316,6 +316,255 @@ pub enum WillError {
     /// **Example:** `split_will` with an empty beneficiary list.
     InvalidSplit = 34,
     /// `reveal_and_claim` was called with a pre-image that does not match any
-    /// stored `Ha
+    /// stored `HashedBeneficiary` commitment on the will.
+    InvalidPreimage = 35,
+    /// `reveal_and_claim` was called for a hashed beneficiary slot that has
+    /// already been claimed.
+    AlreadyClaimed = 36,
+    /// An owner or beneficiary index list is already at
+    /// `MAX_WILLS_PER_INDEX` and cannot accept another will id.
+    TooManyWills = 37,
+    /// A guardian has not accepted their role and cannot vote.
+    GuardianNotConsented = 38,
+    /// `distribute` computed per-beneficiary shares that do not add up to
+    /// the will's balance for some token. Aborts the release rather than
+    /// silently leaving (or over-paying) funds in the contract (#456).
+    DistributionMismatch = 39,
+    /// A stored will could not be decoded as the current `Will` layout or any
+    /// known legacy layout (see `migration.rs`).
+    ///
+    /// #751 — previously also `= 39`, colliding with `DistributionMismatch`:
+    /// a hard compile error (duplicate discriminant), found while fixing
+    /// unrelated issues in this same file and corrected alongside them since
+    /// nothing else in this repo could compile until it was.
+    UnsupportedSchemaVersion = 51,
+    /// Cannot merge: the two wills' primary tokens differ, so summing their
+    /// legacy `balance` fields would be nonsensical.
+    ///
+    /// #751 — previously also `= 39`; see `UnsupportedSchemaVersion` above.
+    PrimaryTokenMismatch = 52,
+    /// The same token address was supplied more than once in a `tokens`
+    /// list. `create_will` documents each token address as unique, and a
+    /// duplicated entry would make the legacy `balance` mirror disagree with
+    /// the accumulated `balances` map (#350).
+    DuplicateToken = 40,
+    /// A `batch_check_in` call supplied more will ids than
+    /// `batch_check_in_limit::MAX_BATCH_CHECK_IN` (50).
+    BatchTooLarge = 41,
+    /// The `tokens` list supplied to `create_will`, `clone_will`, `split_will`
+    /// or `batch_create_wills` was empty, or held more than `MAX_TOKENS`
+    /// entries (#390). Also raised by `top_up` when the token being topped up
+    /// is not already in the will's `balances` map and that map already holds
+    /// `MAX_TOKENS` distinct tokens, since each new entry is another storage
+    /// read on every release or refund (#358); topping up a token the will
+    /// already holds stays allowed at the cap.
+    InvalidTokenCount = 42,
+    /// `reveal_and_claim` was called with a pre-image that is not exactly
+    /// `SHA256_DIGEST_LEN` bytes. A shorter or longer pre-image could never
+    /// hash to a stored 32-byte commitment, so it is rejected before the
+    /// digest is computed (#370).
+    InvalidPreimageLength = 43,
+    /// A hashed-beneficiary commitment was not exactly `SHA256_DIGEST_LEN`
+    /// bytes and therefore could never be matched by a pre-image (#371).
+    InvalidCommitmentLength = 44,
+    /// The same commitment hash is already registered on this will, making
+    /// the second slot unreachable by `reveal_and_claim` (#371).
+    DuplicateCommitment = 45,
+    /// `reveal_and_claim` was called with a pre-image whose first 32 bytes are
+    /// not a valid Soroban address, or that decode to an address other than
+    /// `claimant`. The pre-image is public (it sits in the transaction
+    /// arguments, in simulation results, and in the mempool), so without this
+    /// binding any third party who observes it could replay it with their own
+    /// address as `claimant` and take the reserved share before the real
+    /// beneficiary does (#369).
+    PreimageAddressMismatch = 46,
+    /// `merge_wills` was called while either will still carried hashed
+    /// beneficiaries that had not revealed. `merge_beneficiaries` only merges
+    /// *visible* beneficiaries, so the consumed will's commitments and their
+    /// committed percentages would be dropped while its balance moved to the
+    /// survivor — silently stranding those beneficiaries' claim (#380).
+    MergeWithHashedBeneficiaries = 47,
+    /// A `batch_check_in` `will_ids` list named the same will more than once,
+    /// so one will would otherwise be processed — and emit a redundant
+    /// `check_in` event — up to `MAX_BATCH_CHECK_IN` times in a single call,
+    /// making the reported count meaningless (#355).
+    DuplicateWillId = 48,
+    /// `accept_guardian_role` was called by a guardian who had already
+    /// `Rejected` the role. `Rejected` is terminal for a guardian entry: they
+    /// can only be asked again if the owner re-appoints them through
+    /// `update_guardians` / `update_guardians_weighted`, which resets the list
+    /// to `Pending` (#374).
+    InvalidConsentTransition = 49,
+    /// `retry_failed_payout` was called for a `(will_id, token, recipient)`
+    /// tuple with no recorded failed payout — either it was never recorded,
+    /// it was already retried successfully, or the arguments do not match any
+    /// payout `distribute` attempted (#459).
+    NoFailedPayout = 50,
+    /// `update_guardians`, `update_guardians_weighted` or the guardian branch
+    /// of `update_will_settings` was called while guardian-cancel votes were
+    /// still recorded against the current guardian list. Replacing the list
+    /// would wipe those votes and let a fresh trigger bypass a cancel that was
+    /// accumulating against it, so the update is refused (#488).
+    GuardianCancelInProgress = 53,
+    /// A schema migration produced a will that violates a structural
+    /// invariant (the version did not advance by exactly one step, a
+    /// `Triggered` will has no `trigger_time`, a vote tally exceeds the
+    /// guardian list, or the list caps / percentage total are exceeded), so
+    /// the migrated state is rejected instead of being persisted (#596).
+    MigrationInvariantViolation = 54,
+    /// `distribute` was asked to pay out more transfers than the
+    /// `MAX_RELEASE_PAYOUTS` budget (beneficiaries x tokens) allows, so the
+    /// release is rejected up front instead of running out of Soroban
+    /// transaction resources partway through the payout loop (#597).
+    DistributionTooLarge = 55,
+    /// A pagination cursor string was malformed and could not be decoded into
+    /// a valid cursor. Cursors are opaque, contract-produced values; a caller
+    /// that supplies a truncated, corrupted or otherwise ill-formed string is
+    /// rejected with this error instead of being parsed, so a bad cursor can
+    /// never reach the pagination logic and cause a panic (#655).
+    InvalidCursor = 56,
+    /// `merge_wills` was called with a will that is already `Released` (or
+    /// otherwise not `Active`). Merging a released will into an active one
+    /// would let the distribution logic process the same beneficiary twice,
+    /// so both wills must be `Active` before a merge is accepted (#656).
+    MergeWithReleasedWill = 57,
+    /// A beneficiary (or hashed-beneficiary claimant) address is invalid for
+    /// receiving payouts — for example, the contract's own address, which would
+    /// lock distributed funds inside the contract with no withdrawal path (#711).
+    InvalidBeneficiaryAddress = 58,
+    /// A balance would exceed [`crate::MAX_BALANCE`] for a single token: either
+    /// a deposit (`create_will`, `clone_will`, `batch_create_wills`,
+    /// `top_up`) or a merged total (`merge_wills`) lands above the cap. The
+    /// cap keeps every balance sum far inside `i128` (#716).
+    BalanceExceedsMax = 59,
+    /// `release_inheritance` was called for a will that is already `Released`
+    /// or `Settled`. A repeat call must fail clearly instead of attempting a
+    /// second distribution of funds that have already been paid out (#739).
+    AlreadyReleased = 60,
+    /// `set_guardian_cooldown` was called with a `days` value below the
+    /// cooldown currently in effect. The cooldown may only be increased, never
+    /// decreased, so a guardian-list change cannot be used to shorten a
+    /// cooldown that is already protecting the will (#721).
+    GuardianCooldownCannotDecrease = 61,
+    /// `reveal_and_claim` was called with a pre-image whose salt (the last 32
+    /// bytes) is all zero. An all-zero salt is the first value an attacker
+    /// would try, so it is rejected before the commitment hash is even
+    /// compared (#623).
+    WeakPreimageSalt = 62,
+    /// The owner's address was supplied in the beneficiary list. Allowing the
+    /// owner to also be a beneficiary would let the address controlling the
+    /// will also claim its funds, a circular claim that is rejected instead
+    /// (#720).
+    OwnerCannotBeBeneficiary = 63,
+    /// A check-in (or other `last_checkin`-advancing) operation computed a
+    /// ledger timestamp earlier than the will's currently stored
+    /// `last_checkin`. `last_checkin` must only move forward (#706).
+    InvalidTimestamp = 64,
+    /// A token transfer failed — for example because the token is paused or
+    /// the recipient account is frozen — and is surfaced as this error instead
+    /// of an opaque host abort (#704).
+    TokenTransferFailed = 65,
+    /// Adding a guardian's weight to the running vote-weight total would
+    /// overflow `u32`. Rejected rather than wrapped, so a set of weights that
+    /// cannot be counted can never reach a threshold by accident (#620).
+    GuardianWeightOverflow = 66,
+    /// `release_inheritance` was called for a will whose release is already in
+    /// progress. Soroban invocations are atomic, but a token contract invoked
+    /// mid-release could call back into the will contract; this lock makes
+    /// that re-entrant release fail explicitly instead of relying only on the
+    /// status re-check (#586).
+    ReleaseInProgress = 67,
+    /// An internal division used a zero divisor. Surfaced as a clear error
+    /// instead of panicking the host on the division itself (#802).
+    DivisionByZero = 68,
+}
 
-/* … truncated 10122 chars — edit only what you need near the top … */
+impl WillError {
+    /// Classifies this error as either a [`ErrorCategory::User`] (validation,
+    /// authorization, or state precondition) or [`ErrorCategory::System`]
+    /// (internal invariant, storage/schema, or resource-budget failure) (#709).
+    pub const fn category(&self) -> ErrorCategory {
+        match self {
+            Self::DistributionMismatch
+            | Self::UnsupportedSchemaVersion
+            | Self::MigrationInvariantViolation
+            | Self::DistributionTooLarge
+            | Self::InvalidTimestamp
+            | Self::TokenTransferFailed
+            | Self::ReleaseInProgress
+            | Self::DivisionByZero => ErrorCategory::System,
+
+            Self::WillNotFound
+            | Self::NotOwner
+            | Self::WillNotActive
+            | Self::WillNotTriggered
+            | Self::GracePeriodNotExpired
+            | Self::GracePeriodExpired
+            | Self::InvalidPercentages
+            | Self::AlreadyVoted
+            | Self::NotGuardian
+            | Self::CheckinNotDue
+            | Self::ZeroAmount
+            | Self::TooManyBeneficiaries
+            | Self::WillNotSettled
+            | Self::WillNotReleased
+            | Self::NotSameOwner
+            | Self::WillNotBothActive
+            | Self::SameWillId
+            | Self::MergeWouldExceedLimits
+            | Self::InvalidPeriod
+            | Self::DuplicateGuardian
+            | Self::GuardianCooldownActive
+            | Self::OwnerCannotBeGuardian
+            | Self::BeneficiaryNotFound
+            | Self::KeeperBountyExceedsMax
+            | Self::InvalidGuardianThreshold
+            | Self::FixedAmountExceedsBalance
+            | Self::InvalidToken
+            | Self::DuplicateBeneficiary
+            | Self::WillNotConfirmed
+            | Self::ConfirmationWindowExpired
+            | Self::TooManyIds
+            | Self::InsufficientBalance
+            | Self::InvalidSplit
+            | Self::InvalidPreimage
+            | Self::AlreadyClaimed
+            | Self::TooManyWills
+            | Self::GuardianNotConsented
+            | Self::PrimaryTokenMismatch
+            | Self::DuplicateToken
+            | Self::BatchTooLarge
+            | Self::InvalidTokenCount
+            | Self::InvalidPreimageLength
+            | Self::InvalidCommitmentLength
+            | Self::DuplicateCommitment
+            | Self::PreimageAddressMismatch
+            | Self::MergeWithHashedBeneficiaries
+            | Self::DuplicateWillId
+            | Self::InvalidConsentTransition
+            | Self::NoFailedPayout
+            | Self::GuardianCancelInProgress
+            | Self::InvalidCursor
+            | Self::MergeWithReleasedWill
+            | Self::InvalidBeneficiaryAddress
+            | Self::BalanceExceedsMax
+            | Self::AlreadyReleased
+            | Self::GuardianCooldownCannotDecrease
+            | Self::WeakPreimageSalt
+            | Self::OwnerCannotBeBeneficiary
+            | Self::GuardianWeightOverflow => ErrorCategory::User,
+        }
+    }
+
+    /// Returns `true` if this error represents a user/caller validation,
+    /// authorization, or precondition failure.
+    pub const fn is_user_error(&self) -> bool {
+        matches!(self.category(), ErrorCategory::User)
+    }
+
+    /// Returns `true` if this error represents an internal invariant,
+    /// storage/schema, or system-level failure.
+    pub const fn is_system_error(&self) -> bool {
+        matches!(self.category(), ErrorCategory::System)
+    }
+}

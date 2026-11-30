@@ -264,10 +264,17 @@ fn create_multi_beneficiary_will(
     beneficiaries: &[Address],
 ) -> u64 {
     let mut entries = soroban_sdk::Vec::new(env);
-    for address in beneficiaries {
+    let share = 10_000 / beneficiaries.len() as u32;
+    let remainder = 10_000 - share * (beneficiaries.len() as u32 - 1);
+    for (index, address) in beneficiaries.iter().enumerate() {
+        let allocation = if index + 1 == beneficiaries.len() {
+            remainder
+        } else {
+            share
+        };
         entries.push_back(Beneficiary {
             address: address.clone(),
-            allocation: Allocation::Percentage(3_333),
+            allocation: Allocation::Percentage(allocation),
         });
     }
     client.create_will(
@@ -301,17 +308,11 @@ fn trigger_will_snapshots_beneficiary_order_and_clears_on_return_to_active() {
     let third = Address::generate(&env);
     let order = [first.clone(), second.clone(), third.clone()];
 
-    let will_id = create_multi_beneficiary_will(
-        &env,
-        &client,
-        &owner,
-        &token_address,
-        &order,
-    );
+    let will_id = create_multi_beneficiary_will(&env, &client, &owner, &token_address, &order);
 
     // No snapshot before the will is triggered.
     assert!(
-        client.get_beneficiary_snapshot(&will_id).is_none(),
+        client.get_will(&will_id).triggered_beneficiaries.is_none(),
         "an Active will must not carry a beneficiary snapshot",
     );
 
@@ -321,12 +322,13 @@ fn trigger_will_snapshots_beneficiary_order_and_clears_on_return_to_active() {
 
     // The snapshot mirrors the creation order exactly.
     let snapshot = client
-        .get_beneficiary_snapshot(&will_id)
+        .get_will(&will_id)
+        .triggered_beneficiaries
         .expect("trigger_will must store a beneficiary snapshot");
-    assert_eq!(snapshot.len(), order.len());
+    assert_eq!(snapshot.len(), order.len() as u32);
     for (index, expected) in order.iter().enumerate() {
         assert_eq!(
-            snapshot.get(index as u32).unwrap(),
+            snapshot.get(index as u32).unwrap().address,
             expected.clone(),
             "snapshot must preserve the beneficiary order captured at trigger",
         );
@@ -337,7 +339,7 @@ fn trigger_will_snapshots_beneficiary_order_and_clears_on_return_to_active() {
     client.emergency_checkin(&will_id, &owner);
     assert!(client.get_triggered_wills(&None, &50).is_empty());
     assert!(
-        client.get_beneficiary_snapshot(&will_id).is_none(),
+        client.get_will(&will_id).triggered_beneficiaries.is_none(),
         "emergency_checkin must clear the beneficiary snapshot",
     );
 
@@ -354,13 +356,13 @@ fn trigger_will_snapshots_beneficiary_order_and_clears_on_return_to_active() {
     );
     env.ledger().with_mut(|l| l.timestamp += 91 * DAY);
     client.trigger_will(&will_id, &None);
-    assert!(client.get_beneficiary_snapshot(&will_id).is_some());
+    assert!(client.get_will(&will_id).triggered_beneficiaries.is_some());
 
     client.accept_guardian_role(&will_id, &guardian);
     client.guardian_cancel_trigger(&will_id, &guardian);
     assert!(client.get_triggered_wills(&None, &50).is_empty());
     assert!(
-        client.get_beneficiary_snapshot(&will_id).is_none(),
+        client.get_will(&will_id).triggered_beneficiaries.is_none(),
         "guardian_cancel_trigger must clear the beneficiary snapshot",
     );
 }

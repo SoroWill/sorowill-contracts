@@ -17,9 +17,12 @@ const PRIVATE_HELPERS_MARKER_ALT: &str = "\n// --- Private";
 
 /// Returns the slice of `lib.rs` that contains the `#[contractimpl]` block.
 fn contractimpl_block(lib_content: &str) -> &str {
+    // Match the attribute on its own line, not a mention of it inside a doc
+    // comment or prose elsewhere in the file (e.g. `` `#[contractimpl]`'s ``).
     let impl_start = lib_content
-        .find("#[contractimpl]")
-        .expect("Could not find #[contractimpl] in lib.rs");
+        .find("\n#[contractimpl]\n")
+        .expect("Could not find #[contractimpl] in lib.rs")
+        + 1;
 
     let impl_block = &lib_content[impl_start..];
     let block_end = impl_block

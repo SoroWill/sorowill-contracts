@@ -20,7 +20,9 @@ fn setup<'a>() -> (Env, WillContractClient<'a>, Address, Address) {
     env.ledger().set_timestamp(1_700_000_000);
 
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000_000);
 
     let contract_id = env.register(WillContract, ());
@@ -132,7 +134,7 @@ fn expiry_cannot_change_once_triggered() {
     let (will_id, _, _) = create_will_with_guardians(&env, &client, &owner, &token);
 
     env.ledger().with_mut(|l| l.timestamp += 91 * DAY);
-    client.trigger_will(&will_id);
+    client.trigger_will(&will_id, &None);
 
     assert!(client
         .try_set_guardian_vote_expiry(&will_id, &owner, &Some(3))
@@ -147,12 +149,16 @@ fn shorter_override_lapses_a_vote_that_default_would_keep() {
     client.set_guardian_vote_expiry(&will_id, &owner, &Some(2));
 
     client.guardian_trigger(&will_id, &guardian_1, &GuardianVoteReason::Deceased);
-    assert!(client.get_guardian_vote_status(&will_id, &guardian_1).is_some());
+    assert!(client
+        .get_guardian_vote_status(&will_id, &guardian_1)
+        .is_some());
 
     // Three days later the 2-day window has passed, so the vote has lapsed and
     // the guardian may vote again. Under the 7-day default it would still count.
     env.ledger().with_mut(|l| l.timestamp += 3 * DAY);
-    assert!(client.get_guardian_vote_status(&will_id, &guardian_1).is_none());
+    assert!(client
+        .get_guardian_vote_status(&will_id, &guardian_1)
+        .is_none());
     assert!(client
         .try_guardian_trigger(&will_id, &guardian_1, &GuardianVoteReason::Deceased)
         .is_ok());
@@ -166,7 +172,9 @@ fn default_window_keeps_vote_that_override_would_lapse() {
     client.guardian_trigger(&will_id, &guardian_1, &GuardianVoteReason::Deceased);
 
     env.ledger().with_mut(|l| l.timestamp += 3 * DAY);
-    assert!(client.get_guardian_vote_status(&will_id, &guardian_1).is_some());
+    assert!(client
+        .get_guardian_vote_status(&will_id, &guardian_1)
+        .is_some());
     // Still within the 7-day default, so a second vote is a duplicate.
     assert!(client
         .try_guardian_trigger(&will_id, &guardian_1, &GuardianVoteReason::Deceased)

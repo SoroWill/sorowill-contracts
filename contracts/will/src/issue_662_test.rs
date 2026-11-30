@@ -24,7 +24,7 @@ use crate::{Allocation, Beneficiary, WillContract, WillContractClient};
 
 const DAY: u64 = 86_400;
 
-fn setup(env: &Env) -> (WillContractClient, Address, Address, Address) {
+fn setup(env: &Env) -> (WillContractClient<'_>, Address, Address, Address) {
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
 

@@ -84,8 +84,12 @@ fn setup(checkin_period_days: u64) -> (Env, Address, Address, Address, u64) {
 /// will, leaving it `Triggered`.
 fn setup_triggered(checkin_period_days: u64) -> (Env, Address, Address, Address, u64) {
     let (env, contract_id, guardian_a, guardian_b, will_id) = setup(checkin_period_days);
+    // Land exactly on the check-in deadline (`trigger_will` accepts
+    // `now == deadline`) rather than a day past it: `trigger_time` is
+    // anchored to the deadline itself, not to this call (#457), so advancing
+    // any further here would silently eat into every boundary test below.
     env.ledger()
-        .with_mut(|l| l.timestamp += (checkin_period_days + 1) * DAY);
+        .with_mut(|l| l.timestamp += checkin_period_days * DAY);
     WillContractClient::new(&env, &contract_id).trigger_will(&will_id, &None);
     (env, contract_id, guardian_a, guardian_b, will_id)
 }
@@ -145,10 +149,49 @@ fn release_vote_and_cancel_vote_from_same_guardian_are_independent() {
 
 #[test]
 fn cancel_is_rejected_during_the_guardian_list_cooldown() {
-    // A 1-day check-in period means the will is triggered two days after
-    // creation — well inside the 7-day guardian-list cooldown.
-    let (env, contract_id, guardian_a, _guardian_b, will_id) = setup_triggered(1);
+    // A 2-day check-in period with a 1-day grace period (the shortest gap
+    // `assert_valid_periods` allows, since grace must stay below check-in)
+    // means the will is triggered two days after creation — well inside the
+    // 7-day guardian-list cooldown.
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_700_000_000);
+
+    let owner = Address::generate(&env);
+    let token_address = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
+    StellarAssetClient::new(&env, &token_address).mint(&owner, &1_000_000);
+
+    let contract_id = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract_id);
+
+    let beneficiary = Address::generate(&env);
+    let guardian_a = Address::generate(&env);
+    let guardian_b = Address::generate(&env);
+
+    let will_id = client.create_will(
+        &owner,
+        &vec![&env, (token_address, 1_000_000_i128)],
+        &vec![
+            &env,
+            Beneficiary {
+                address: beneficiary,
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
+        &2,
+        &1,
+        &vec![&env, guardian_a.clone(), guardian_b.clone()],
+        &2,
+        &None,
+        &0,
+    );
+    client.accept_guardian_role(&will_id, &guardian_a);
+    client.accept_guardian_role(&will_id, &guardian_b);
+
+    env.ledger().with_mut(|l| l.timestamp += 2 * DAY);
+    client.trigger_will(&will_id, &None);
 
     assert_eq!(
         client.try_guardian_cancel_trigger(&will_id, &guardian_a),

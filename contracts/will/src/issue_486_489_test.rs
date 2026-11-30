@@ -121,7 +121,7 @@ fn renounce_event(
     will_id: u64,
 ) -> (Address, Address, Vec<Beneficiary>, Option<u64>) {
     let target: Symbol = symbol_short!("renounce");
-    for (emitter, topics, data) in ctx.env.events().all().iter() {
+    for (emitter, topics, data) in ctx.env.events().all().events().iter() {
         if emitter != ctx.contract_id || topics.len() != 2 {
             continue;
         }

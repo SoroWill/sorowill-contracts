@@ -1,3 +1,9 @@
+// Uses `Events::publish` (topics, data) rather than the `#[contractevent]`
+// macro soroban-sdk 28 prefers, so every event here keeps its original,
+// already-deployed topic/data shape. Migrating to the macro is a deliberate,
+// separate effort, not a side effect of a merge-damage cleanup.
+#![allow(deprecated)]
+
 //! Contract events published by SoroWill.
 //!
 //! Every state-changing entry point publishes exactly one event so that
@@ -127,7 +133,12 @@ pub fn inheritance_released(
 ) {
     env.events().publish(
         (symbol_short!("released"), will_id),
-        (token_count, beneficiaries_count, released_at, payouts.clone()),
+        (
+            token_count,
+            beneficiaries_count,
+            released_at,
+            payouts.clone(),
+        ),
     );
 }
 
@@ -274,7 +285,12 @@ pub fn top_up(
 pub fn will_funded(env: &Env, will_id: u64, owner: &Address, token: &Address, amount: i128) {
     env.events().publish(
         (Symbol::new(env, "will_funded"), will_id),
-        (owner.clone(), token.clone(), amount, env.ledger().timestamp()),
+        (
+            owner.clone(),
+            token.clone(),
+            amount,
+            env.ledger().timestamp(),
+        ),
     );
 }
 
@@ -431,7 +447,12 @@ pub fn beneficiary_renounced(
 ) {
     env.events().publish(
         (symbol_short!("renounce"), will_id),
-        (beneficiary.clone(), owner.clone(), beneficiaries.clone(), trigger_time),
+        (
+            beneficiary.clone(),
+            owner.clone(),
+            beneficiaries.clone(),
+            trigger_time,
+        ),
     );
 }
 

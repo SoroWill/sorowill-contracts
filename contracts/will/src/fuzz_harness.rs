@@ -124,14 +124,28 @@ pub const MAX_FUZZ_QUORUM_ACTIONS: usize = 16;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "fuzzing", derive(arbitrary::Arbitrary))]
 pub enum GuardianQuorumAction {
-    AcceptRole { guardian_slot: u8 },
-    RejectRole { guardian_slot: u8 },
-    TriggerVote { guardian_slot: u8, reason_idx: u8 },
-    CancelVote { guardian_slot: u8 },
+    AcceptRole {
+        guardian_slot: u8,
+    },
+    RejectRole {
+        guardian_slot: u8,
+    },
+    TriggerVote {
+        guardian_slot: u8,
+        reason_idx: u8,
+    },
+    CancelVote {
+        guardian_slot: u8,
+    },
     TriggerByDeadline,
     EmergencyCheckin,
-    AdvanceDays { days: u8 },
-    QueryEmergencyLog { after: Option<u64>, limit: u8 },
+    AdvanceDays {
+        days: u8,
+    },
+    QueryEmergencyLog {
+        after: Option<u64>,
+        limit: u8,
+    },
     UpdateWeighted {
         guardian_slots: Vec<u8>,
         weights: Vec<u32>,
@@ -307,11 +321,15 @@ pub fn sanitize_specs(specs: &[BeneficiarySpec]) -> Vec<BeneficiarySpec> {
     // first entry per distinct resolved address — capping the result at
     // `ADDRESS_POOL_SIZE` regardless of `MAX_BENEFICIARIES`, since the pool
     // cannot supply more unique addresses than it has slots.
+    //
+    // Pool slot 0 is always the scenario's owner (see `Scenario::new`), and
+    // the owner can never be their own beneficiary (#720), so it is excluded
+    // here the same way `sanitize_create` excludes it from guardian slots.
     let mut seen_slots: Vec<u8> = Vec::new();
     let mut out: Vec<BeneficiarySpec> = Vec::new();
     for spec in specs.iter() {
         let resolved = spec.address_slot % ADDRESS_POOL_SIZE;
-        if seen_slots.contains(&resolved) {
+        if resolved == 0 || seen_slots.contains(&resolved) {
             continue;
         }
         seen_slots.push(resolved);
@@ -322,7 +340,7 @@ pub fn sanitize_specs(specs: &[BeneficiarySpec]) -> Vec<BeneficiarySpec> {
     }
     if out.is_empty() {
         out.push(BeneficiarySpec {
-            address_slot: 0,
+            address_slot: 1,
             basis_points: 10_000,
         });
     }
@@ -362,14 +380,20 @@ fn sanitize_create(input: &CreateWillInput) -> CreateWillInput {
         0
     };
 
+    // `checkin_period_days` must exceed `grace_period_days` (#691/#690):
+    // pick the check-in period in `2..=MAX_PERIOD_DAYS` first, then clamp the
+    // grace period strictly below it.
+    let checkin_period_days = input.checkin_period_days % (MAX_PERIOD_DAYS - 1) + 2;
+    let grace_period_days = input.grace_period_days % (checkin_period_days - 1) + 1;
+
     CreateWillInput {
         mint: MAX_MINT,
         // 1..=1_000_000_000, so the owner can always cover it.
         amount: input.amount.rem_euclid(1_000_000_000) + 1,
         beneficiaries: sanitize_specs(&input.beneficiaries),
         guardian_slots,
-        checkin_period_days: input.checkin_period_days % MAX_PERIOD_DAYS + 1,
-        grace_period_days: input.grace_period_days % MAX_PERIOD_DAYS + 1,
+        checkin_period_days,
+        grace_period_days,
         guardian_threshold: threshold,
         release_after_create: false,
     }
@@ -973,9 +997,10 @@ pub fn run_guardian_quorum(input: &GuardianQuorumInput) -> Outcome {
                     .try_guardian_cancel_trigger(&will_id, &addr)
                     .map(|_| ())
             }
-            GuardianQuorumAction::TriggerByDeadline => {
-                scenario.client.try_trigger_will(&will_id, &None).map(|_| ())
-            }
+            GuardianQuorumAction::TriggerByDeadline => scenario
+                .client
+                .try_trigger_will(&will_id, &None)
+                .map(|_| ()),
             GuardianQuorumAction::EmergencyCheckin => scenario
                 .client
                 .try_emergency_checkin(&will_id, &scenario.owner)
@@ -1029,7 +1054,9 @@ pub fn run_guardian_quorum(input: &GuardianQuorumInput) -> Outcome {
         if let Err(Err(abort)) = res {
             violation(
                 input,
-                &std::format!("guardian quorum action aborted instead of returning WillError: {abort:?}"),
+                &std::format!(
+                    "guardian quorum action aborted instead of returning WillError: {abort:?}"
+                ),
             );
         }
 

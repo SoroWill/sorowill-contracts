@@ -211,12 +211,12 @@ fn external_call_timeout_leaves_no_partial_state() {
     // never leave the contract in a partially-updated state.
     let token_client = soroban_sdk::token::TokenClient::new(&env, &token_address);
     match result {
-        Ok(will_id) => {
+        Ok(Ok(will_id)) => {
             assert_eq!(token_client.balance(&contract_id), 100_000);
             let will = client.get_will(&will_id);
             assert_eq!(will.id, will_id);
         }
-        Err(_) => {
+        _ => {
             assert_eq!(token_client.balance(&contract_id), 0);
         }
     }

@@ -22,7 +22,9 @@ fn triggered_will() -> (Env, Address, Address, u64, u64) {
 
     let owner = Address::generate(&env);
     let beneficiary = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
 
     let contract_id = env.register(WillContract, ());
@@ -45,9 +47,12 @@ fn triggered_will() -> (Env, Address, Address, u64, u64) {
         &0,
     );
 
-    env.ledger().set_timestamp(t0 + 91 * DAY);
+    // Land exactly on the check-in deadline: `trigger_time` is anchored to
+    // the deadline itself (#457), not to this call, so triggering any later
+    // would shift `grace_deadline` below by the same amount.
+    env.ledger().set_timestamp(t0 + 90 * DAY);
     client.trigger_will(&will_id, &None);
-    let grace_deadline = (t0 + 91 * DAY) + 7 * DAY;
+    let grace_deadline = (t0 + 90 * DAY) + 7 * DAY;
     (env, contract_id, owner, will_id, grace_deadline)
 }
 
@@ -57,7 +62,7 @@ fn release_is_refused_at_the_deadline_second() {
     let client = WillContractClient::new(&env, &contract_id);
     env.ledger().set_timestamp(grace_deadline);
     let result = client.try_release_inheritance(&will_id, &None);
-    assert_eq!(result, Err(Ok(WillError::GracePeriodNotExpired)));
+    assert_eq!(result, Err(Ok(WillError::GracePeriodNotExpired.into())));
 }
 
 #[test]

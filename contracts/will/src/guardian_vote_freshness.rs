@@ -17,6 +17,10 @@ use crate::{errors::WillError, storage, types::Will};
 
 /// Number of seconds in a day, used to keep the grace period and the ledger
 /// timestamp in the same unit (seconds) when computing vote expiry.
+// This module is a standalone, tested-but-never-wired alternative to the
+// guardian-vote-freshness logic `lib.rs`/`storage.rs` already use in
+// production; see the module-level note on `add_guardian_weight` below.
+#[allow(dead_code)]
 const SECONDS_PER_DAY: u64 = 86_400;
 
 /// Normalises a ledger timestamp to the 1-second granularity that guardian
@@ -31,6 +35,12 @@ fn to_vote_seconds(timestamp: u64) -> u64 {
 /// Adds one guardian's weight to the running quorum total. An overflow is
 /// rejected rather than wrapped, so a set of weights that cannot be counted
 /// cannot reach a threshold by accident (#620).
+///
+/// Not called from the contract's production entry points today -- guardian
+/// weight accumulation there is done inline in `lib.rs` -- but kept (with its
+/// own tests) as the one place this overflow-safety logic is specified, in
+/// case the inline call sites are ever consolidated onto it.
+#[allow(dead_code)]
 pub(crate) fn add_guardian_weight(env: &Env, total: u32, weight: u32) -> u32 {
     match total.checked_add(weight) {
         Some(sum) => sum,
@@ -72,7 +82,10 @@ mod tests {
         // shift the value, so two votes in the same ledger second stay in the
         // same vote window.
         assert_eq!(to_vote_seconds(1_700_000_000), 1_700_000_000);
-        assert_eq!(to_vote_seconds(1_700_000_000), to_vote_seconds(1_700_000_000));
+        assert_eq!(
+            to_vote_seconds(1_700_000_000),
+            to_vote_seconds(1_700_000_000)
+        );
     }
 
     #[test]
@@ -96,6 +109,6 @@ mod tests {
 
         // The vote expires exactly at the boundary, not one second early.
         assert!(to_vote_seconds(expires_at - 1) < expires_at);
-        assert!(!(to_vote_seconds(expires_at) < expires_at));
+        assert!(to_vote_seconds(expires_at) >= expires_at);
     }
 }
