@@ -143,6 +143,10 @@ mod issue_663_test;
 #[cfg(test)]
 mod issue_833_replay_test;
 
+/// Sequence-gap detection coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_gap_test;
+
 /// Contract lifecycle state-machine acceptance coverage for issue #834.
 #[cfg(test)]
 mod issue_834_state_machine_test;
