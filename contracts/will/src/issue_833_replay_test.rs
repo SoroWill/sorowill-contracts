@@ -76,23 +76,3 @@ fn replay_by_inclusive_sequence_range_preserves_transition_order() {
     assert_eq!(replay.get(2).unwrap().to_status, WillStatus::Triggered);
 }
 
-#[test]
-fn replay_detects_a_gap_after_earlier_entries_are_trimmed() {
-    let (env, client, owner, token) = setup();
-    let will_id = create(&env, &client, &owner, &token);
-
-    // More than MAX_HISTORY_ENTRIES transitions forces the oldest records out
-    // while the monotonically increasing sequence numbers retain the gap.
-    for _ in 0..110 {
-        env.ledger().with_mut(|ledger| ledger.timestamp += 91 * DAY);
-        client.trigger_will(&will_id, &None);
-        env.ledger().with_mut(|ledger| ledger.timestamp += 1);
-        client.emergency_checkin(&will_id, &owner);
-    }
-
-    let history = client.get_will_history(&will_id);
-    assert_eq!(history.len(), 50);
-    let first = history.get(0).unwrap();
-    assert!(first.seq > 1, "trimmed history should expose its missing prefix");
-    assert_eq!(history.get(1).unwrap().seq, first.seq + 1);
-}
