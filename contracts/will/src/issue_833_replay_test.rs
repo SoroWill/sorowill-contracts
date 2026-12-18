@@ -3,10 +3,8 @@
 //! Event replay acceptance tests for issue #833.
 //!
 //! Soroban's contract event test host retains only the current invocation's
-//! events. The contract's durable, ordered transition audit trail is exposed
-//! through `get_will_history` and paged reads, so these tests exercise the
-//! replay contract consumers can actually use: sequence range selection,
-//! insertion order, and explicit gap detection.
+//! events. The contract's durable transition audit trail is exposed through
+//! `get_will_history`, so this test checks ordered replay over a sequence range.
 
 use soroban_sdk::{
     testutils::{Address as _, Ledger},
@@ -75,4 +73,3 @@ fn replay_by_inclusive_sequence_range_preserves_transition_order() {
     assert_eq!(replay.get(1).unwrap().to_status, WillStatus::Active);
     assert_eq!(replay.get(2).unwrap().to_status, WillStatus::Triggered);
 }
-
