@@ -81,6 +81,7 @@ mod batch_check_in_limit;
 mod errors;
 mod events;
 mod guardian_vote_freshness;
+mod health;
 mod migration;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
@@ -512,6 +513,7 @@ use soroban_sdk::{
 };
 
 pub use errors::WillError;
+pub use health::{HealthReport, HealthStatus, StateVerification};
 pub use migration::CURRENT_SCHEMA_VERSION;
 pub use storage::GuardianVoteRecord;
 pub use types::{
@@ -3132,6 +3134,40 @@ impl WillContract {
             stored,
             computed,
             consistent,
+        }
+    }
+
+    /// Read-only state verification (#884): checks the consistency rules of
+    /// one will (balance mirror, non-negative balances, cancelled wills empty,
+    /// triggered wills carry a trigger time, supported schema) and reports each
+    /// violation as a symbol in [`StateVerification::issues`].
+    ///
+    /// # Panics
+    /// - [`WillError::WillNotFound`] if the will does not exist.
+    pub fn verify_will_state(env: Env, will_id: u64) -> StateVerification {
+        let will = match storage::load_will(&env, will_id) {
+            Ok(w) => w,
+            Err(e) => soroban_sdk::panic_with_error!(&env, e),
+        };
+        health::verify(&env, &will)
+    }
+
+    /// Read-only health check (#883): reports version, active will count and
+    /// whether protocol stats are consistent. `alert` is true when the
+    /// contract is `Degraded` and monitors should page.
+    pub fn health_check(env: Env) -> HealthReport {
+        let audit = Self::audit_protocol_stats(env);
+        let ok = audit.consistent;
+        HealthReport {
+            contract_version: CONTRACT_VERSION,
+            status: if ok {
+                HealthStatus::Healthy
+            } else {
+                HealthStatus::Degraded
+            },
+            active_will_count: audit.stored.active_will_count,
+            stats_consistent: ok,
+            alert: !ok,
         }
     }
 

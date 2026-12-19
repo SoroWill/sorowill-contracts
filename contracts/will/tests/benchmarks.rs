@@ -122,6 +122,8 @@ fn profile_public_entry_points() {
     profile!(get_guardian_vote_expiry(&main));
     profile!(get_protocol_stats());
     profile!(audit_protocol_stats());
+    profile!(health_check());
+    profile!(verify_will_state(&main));
     profile!(repair_protocol_stats());
     profile!(get_wills_by_owner(&owner, &None, &10));
     profile!(get_owner_stats(&owner));
