@@ -7233,3 +7233,15 @@ fn record_transition(
     };
     storage::append_history(env, will_id, &transition);
 }
+
+#[cfg(test)]
+mod issue_843_test;
+
+#[cfg(test)]
+mod issue_845_test;
+
+#[cfg(test)]
+mod issue_844_test;
+
+#[cfg(test)]
+mod issue_846_test;
