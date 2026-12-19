@@ -82,6 +82,7 @@ mod batch_check_in_limit;
 mod errors;
 mod events;
 mod guardian_vote_freshness;
+mod health;
 mod migration;
 mod perf;
 mod split_uniqueness_check;
@@ -103,6 +104,14 @@ pub mod fuzz_harness;
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
 #[cfg(test)]
 mod fuzz_test;
+#[cfg(test)]
+mod issue_835_atomicity_test;
+#[cfg(test)]
+mod issue_836_validation_test;
+#[cfg(test)]
+mod issue_837_logging_test;
+#[cfg(test)]
+mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
@@ -140,6 +149,18 @@ mod test_support;
 /// status that has already changed in storage.
 #[cfg(test)]
 mod issue_663_test;
+
+/// Replay and sequence-gap acceptance coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_test;
+
+/// Sequence-gap detection coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_gap_test;
+
+/// Contract lifecycle state-machine acceptance coverage for issue #834.
+#[cfg(test)]
+mod issue_834_state_machine_test;
 
 // Unit tests for the `will_created` event payload extended with
 // per-token breakdowns (see event_snapshot_test module docs).
@@ -191,6 +212,14 @@ mod issue_361_test;
 mod issue_378_381_test;
 #[cfg(test)]
 mod issue_414_test;
+#[cfg(test)]
+mod issue_839_test;
+#[cfg(test)]
+mod issue_840_test;
+#[cfg(test)]
+mod issue_841_test;
+#[cfg(test)]
+mod issue_842_test;
 
 /// Regression test for issue #424: `get_time_until_deadline` returns a
 /// negative `i64` (not a huge wrapped value) when the deadline is in the past.
@@ -439,6 +468,14 @@ mod issue_630_test;
 #[cfg(test)]
 mod issue_740_test;
 #[cfg(test)]
+mod issue_851_test;
+#[cfg(test)]
+mod issue_852_test;
+#[cfg(test)]
+mod issue_853_test;
+#[cfg(test)]
+mod issue_854_test;
+#[cfg(test)]
 mod property_invariants_test;
 #[cfg(test)]
 mod test_rdj_savyy;
@@ -459,12 +496,26 @@ mod issue_662_test;
 #[cfg(test)]
 mod issue_700_701_703_711_test;
 
+/// Acceptance tests for the pending contract liquidity-lock API (#850).
+#[cfg(test)]
+mod issue_850_liquidity_lock_test;
+/// Acceptance tests for contract-wide supply-cap enforcement (#849).
+#[cfg(test)]
+mod issue_849_supply_cap_test;
+/// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
+#[cfg(test)]
+mod issue_848_upgradeable_proxy_test;
+/// Acceptance tests for oracle-backed will dispute resolution (#847).
+#[cfg(test)]
+mod issue_847_dispute_oracle_test;
+
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
     Env, Map, Vec,
 };
 
 pub use errors::WillError;
+pub use health::{HealthReport, HealthStatus, StateVerification};
 pub use migration::CURRENT_SCHEMA_VERSION;
 pub use perf::{GasEstimate, PerfDashboard};
 pub use storage::GuardianVoteRecord;
@@ -3098,82 +3149,38 @@ impl WillContract {
         }
     }
 
-    /// One-time admin setup (#879/#880/#882). Requires the admin's auth.
+    /// Read-only state verification (#884): checks the consistency rules of
+    /// one will (balance mirror, non-negative balances, cancelled wills empty,
+    /// triggered wills carry a trigger time, supported schema) and reports each
+    /// violation as a symbol in [`StateVerification::issues`].
     ///
     /// # Panics
-    /// - [`WillError::AdminAlreadySet`] if an admin already exists.
-    pub fn set_admin(env: Env, admin: Address) {
-        access::init_admin(&env, &admin);
+    /// - [`WillError::WillNotFound`] if the will does not exist.
+    pub fn verify_will_state(env: Env, will_id: u64) -> StateVerification {
+        let will = match storage::load_will(&env, will_id) {
+            Ok(w) => w,
+            Err(e) => soroban_sdk::panic_with_error!(&env, e),
+        };
+        health::verify(&env, &will)
     }
 
-    /// Returns the admin address, if one has been set.
-    pub fn get_admin(env: Env) -> Option<Address> {
-        access::admin(&env)
-    }
-
-    /// Admin only: adds or removes `who` from the blacklist. Blacklisted
-    /// addresses cannot create wills or be named as beneficiaries.
-    pub fn set_blacklisted(env: Env, who: Address, blocked: bool) {
-        access::require_admin(&env);
-        access::set_blacklisted(&env, &who, blocked);
-    }
-
-    /// Returns whether `who` is blacklisted.
-    pub fn is_blacklisted(env: Env, who: Address) -> bool {
-        access::is_blacklisted(&env, &who)
-    }
-
-    /// Admin only: adds or removes `who` from the whitelist.
-    pub fn set_whitelisted(env: Env, who: Address, allowed: bool) {
-        access::require_admin(&env);
-        access::set_whitelisted(&env, &who, allowed);
-    }
-
-    /// Admin only: turns whitelist enforcement on or off. While on, only
-    /// whitelisted addresses can create wills or be named as beneficiaries.
-    pub fn set_whitelist_enabled(env: Env, enabled: bool) {
-        access::require_admin(&env);
-        access::set_whitelist_enabled(&env, enabled);
-    }
-
-    /// Returns whether `who` is whitelisted.
-    pub fn is_whitelisted(env: Env, who: Address) -> bool {
-        access::is_whitelisted(&env, &who)
-    }
-
-    /// Returns whether whitelist enforcement is on.
-    pub fn whitelist_enabled(env: Env) -> bool {
-        access::whitelist_enabled(&env)
-    }
-
-    /// Admin only: sets the triggered-backlog level above which the
-    /// performance dashboard raises its alert.
-    pub fn set_alert_threshold(env: Env, threshold: u32) {
-        access::require_admin(&env);
-        perf::set_threshold(&env, threshold);
-    }
-
-    /// Dashboard data (#882): per-operation success counters, the triggered
-    /// backlog and an alert flag.
-    pub fn get_performance_dashboard(env: Env) -> PerfDashboard {
-        let backlog = Self::get_triggered_wills(env.clone(), None, 100).len();
-        let t = perf::threshold(&env);
-        PerfDashboard {
-            creates: perf::count(&env, perf::Op::Create),
-            check_ins: perf::count(&env, perf::Op::CheckIn),
-            triggers: perf::count(&env, perf::Op::Trigger),
-            releases: perf::count(&env, perf::Op::Release),
-            cancels: perf::count(&env, perf::Op::Cancel),
-            triggered_backlog: backlog,
-            alert_threshold: t,
-            alert: backlog > t,
+    /// Read-only health check (#883): reports version, active will count and
+    /// whether protocol stats are consistent. `alert` is true when the
+    /// contract is `Degraded` and monitors should page.
+    pub fn health_check(env: Env) -> HealthReport {
+        let audit = Self::audit_protocol_stats(env);
+        let ok = audit.consistent;
+        HealthReport {
+            contract_version: CONTRACT_VERSION,
+            status: if ok {
+                HealthStatus::Healthy
+            } else {
+                HealthStatus::Degraded
+            },
+            active_will_count: audit.stored.active_will_count,
+            stats_consistent: ok,
+            alert: !ok,
         }
-    }
-
-    /// Gas analysis (#881): bounds the token transfers a release of `will_id`
-    /// would perform and whether it fits the payout cap.
-    pub fn estimate_release_cost(env: Env, will_id: u64) -> GasEstimate {
-        perf::estimate_release(&load_will(&env, will_id))
     }
 
     /// Repairs bookkeeping drift (#441) by overwriting the stored protocol
@@ -7305,4 +7312,13 @@ fn record_transition(
 }
 
 #[cfg(test)]
-mod access_perf_test;
+mod issue_843_test;
+
+#[cfg(test)]
+mod issue_845_test;
+
+#[cfg(test)]
+mod issue_844_test;
+
+#[cfg(test)]
+mod issue_846_test;
