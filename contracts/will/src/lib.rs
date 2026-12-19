@@ -511,7 +511,7 @@ mod issue_847_dispute_oracle_test;
 
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
-    Env, Map, Vec,
+    BytesN, Env, Map, Vec,
 };
 
 pub use errors::WillError;
