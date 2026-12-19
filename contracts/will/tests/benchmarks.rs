@@ -122,6 +122,18 @@ fn profile_public_entry_points() {
     profile!(get_guardian_vote_expiry(&main));
     profile!(get_protocol_stats());
     profile!(audit_protocol_stats());
+    let admin = Address::generate(&env);
+    profile!(set_admin(&admin));
+    profile!(get_admin());
+    profile!(set_blacklisted(&Address::generate(&env), &true));
+    profile!(is_blacklisted(&Address::generate(&env)));
+    profile!(set_whitelisted(&Address::generate(&env), &true));
+    profile!(is_whitelisted(&Address::generate(&env)));
+    profile!(set_whitelist_enabled(&false));
+    profile!(whitelist_enabled());
+    profile!(set_alert_threshold(&100));
+    profile!(get_performance_dashboard());
+    profile!(estimate_release_cost(&main));
     profile!(repair_protocol_stats());
     profile!(get_wills_by_owner(&owner, &None, &10));
     profile!(get_owner_stats(&owner));

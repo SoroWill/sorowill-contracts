@@ -477,6 +477,14 @@ pub enum WillError {
     /// An internal division used a zero divisor. Surfaced as a clear error
     /// instead of panicking the host on the division itself (#802).
     DivisionByZero = 68,
+    /// An admin is already configured (#879/#880).
+    AdminAlreadySet = 69,
+    /// The caller is not the admin, or no admin has been set.
+    NotAdmin = 70,
+    /// An address on the blacklist cannot create wills or be a beneficiary (#880).
+    AddressBlacklisted = 71,
+    /// The whitelist is enabled and the address is not on it (#879).
+    AddressNotWhitelisted = 72,
 }
 
 impl WillError {
@@ -552,6 +560,10 @@ impl WillError {
             | Self::GuardianCooldownCannotDecrease
             | Self::WeakPreimageSalt
             | Self::OwnerCannotBeBeneficiary
+            | Self::AdminAlreadySet
+            | Self::NotAdmin
+            | Self::AddressBlacklisted
+            | Self::AddressNotWhitelisted
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }

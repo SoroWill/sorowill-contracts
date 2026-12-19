@@ -76,12 +76,14 @@
 //!   balance-moving or lifecycle transitions). `archive_will` removes a
 //!   `Released` or `Cancelled` will from active storage once settled.
 
+mod access;
 mod action_log;
 mod batch_check_in_limit;
 mod errors;
 mod events;
 mod guardian_vote_freshness;
 mod migration;
+mod perf;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
 mod release_lock;
@@ -464,6 +466,7 @@ use soroban_sdk::{
 
 pub use errors::WillError;
 pub use migration::CURRENT_SCHEMA_VERSION;
+pub use perf::{GasEstimate, PerfDashboard};
 pub use storage::GuardianVoteRecord;
 pub use types::{
     Allocation, Beneficiary, Guardian, GuardianConsent, GuardianSpec, GuardianVoteReason,
@@ -808,6 +811,11 @@ impl WillContract {
         confirmation_delay_seconds: u64,
     ) -> u64 {
         owner.require_auth();
+        perf::record(&env, perf::Op::Create);
+        access::enforce(&env, &owner);
+        for b in beneficiaries.iter() {
+            access::enforce(&env, &b.address);
+        }
 
         // Validate keeper bounty if provided
         let keeper_bounty = match keeper_bounty_bps {
@@ -1135,6 +1143,7 @@ impl WillContract {
     /// - `will_id`: the will to check in on.
     /// - `caller`: the owner or the will's delegate; must authorize this call.
     pub fn check_in(env: Env, will_id: u64, caller: Address) {
+        perf::record(&env, perf::Op::CheckIn);
         caller.require_auth();
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
@@ -1352,6 +1361,7 @@ impl WillContract {
     /// assert_eq!(client.get_will(&will_id).status, WillStatus::Triggered);
     /// ```
     pub fn trigger_will(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Trigger);
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
 
@@ -1564,6 +1574,7 @@ impl WillContract {
     /// - `will_id`: the triggered will to release.
     /// - `caller`: the keeper to receive any keeper bounty, or `None` to forgo it. The caller does not need to authorize this call.
     pub fn release_inheritance(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Release);
         release_lock::acquire(&env, will_id);
         let mut will = load_will(&env, will_id);
         // Release at most once (#739): a will that has already been released
@@ -1697,6 +1708,7 @@ impl WillContract {
     /// client.cancel_will(&will_id, &owner);
     /// ```
     pub fn cancel_will(env: Env, will_id: u64, owner: Address) {
+        perf::record(&env, perf::Op::Cancel);
         owner.require_auth();
         let mut will = load_owned(&env, will_id, &owner);
 
@@ -3084,6 +3096,84 @@ impl WillContract {
             computed,
             consistent,
         }
+    }
+
+    /// One-time admin setup (#879/#880/#882). Requires the admin's auth.
+    ///
+    /// # Panics
+    /// - [`WillError::AdminAlreadySet`] if an admin already exists.
+    pub fn set_admin(env: Env, admin: Address) {
+        access::init_admin(&env, &admin);
+    }
+
+    /// Returns the admin address, if one has been set.
+    pub fn get_admin(env: Env) -> Option<Address> {
+        access::admin(&env)
+    }
+
+    /// Admin only: adds or removes `who` from the blacklist. Blacklisted
+    /// addresses cannot create wills or be named as beneficiaries.
+    pub fn set_blacklisted(env: Env, who: Address, blocked: bool) {
+        access::require_admin(&env);
+        access::set_blacklisted(&env, &who, blocked);
+    }
+
+    /// Returns whether `who` is blacklisted.
+    pub fn is_blacklisted(env: Env, who: Address) -> bool {
+        access::is_blacklisted(&env, &who)
+    }
+
+    /// Admin only: adds or removes `who` from the whitelist.
+    pub fn set_whitelisted(env: Env, who: Address, allowed: bool) {
+        access::require_admin(&env);
+        access::set_whitelisted(&env, &who, allowed);
+    }
+
+    /// Admin only: turns whitelist enforcement on or off. While on, only
+    /// whitelisted addresses can create wills or be named as beneficiaries.
+    pub fn set_whitelist_enabled(env: Env, enabled: bool) {
+        access::require_admin(&env);
+        access::set_whitelist_enabled(&env, enabled);
+    }
+
+    /// Returns whether `who` is whitelisted.
+    pub fn is_whitelisted(env: Env, who: Address) -> bool {
+        access::is_whitelisted(&env, &who)
+    }
+
+    /// Returns whether whitelist enforcement is on.
+    pub fn whitelist_enabled(env: Env) -> bool {
+        access::whitelist_enabled(&env)
+    }
+
+    /// Admin only: sets the triggered-backlog level above which the
+    /// performance dashboard raises its alert.
+    pub fn set_alert_threshold(env: Env, threshold: u32) {
+        access::require_admin(&env);
+        perf::set_threshold(&env, threshold);
+    }
+
+    /// Dashboard data (#882): per-operation success counters, the triggered
+    /// backlog and an alert flag.
+    pub fn get_performance_dashboard(env: Env) -> PerfDashboard {
+        let backlog = Self::get_triggered_wills(env.clone(), None, 100).len();
+        let t = perf::threshold(&env);
+        PerfDashboard {
+            creates: perf::count(&env, perf::Op::Create),
+            check_ins: perf::count(&env, perf::Op::CheckIn),
+            triggers: perf::count(&env, perf::Op::Trigger),
+            releases: perf::count(&env, perf::Op::Release),
+            cancels: perf::count(&env, perf::Op::Cancel),
+            triggered_backlog: backlog,
+            alert_threshold: t,
+            alert: backlog > t,
+        }
+    }
+
+    /// Gas analysis (#881): bounds the token transfers a release of `will_id`
+    /// would perform and whether it fits the payout cap.
+    pub fn estimate_release_cost(env: Env, will_id: u64) -> GasEstimate {
+        perf::estimate_release(&load_will(&env, will_id))
     }
 
     /// Repairs bookkeeping drift (#441) by overwriting the stored protocol
@@ -7213,3 +7303,6 @@ fn record_transition(
     };
     storage::append_history(env, will_id, &transition);
 }
+
+#[cfg(test)]
+mod access_perf_test;
