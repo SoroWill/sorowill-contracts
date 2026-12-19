@@ -7225,3 +7225,7 @@ mod issue_860_performance_analytics_test;
 /// Acceptance coverage for contract upgrade timelock (issue #861).
 #[cfg(test)]
 mod issue_861_upgrade_timelock_test;
+
+/// Acceptance coverage for contract rollback (issue #862).
+#[cfg(test)]
+mod issue_862_contract_rollback_test;
