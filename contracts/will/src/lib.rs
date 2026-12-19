@@ -76,6 +76,7 @@
 //!   balance-moving or lifecycle transitions). `archive_will` removes a
 //!   `Released` or `Cancelled` will from active storage once settled.
 
+mod access;
 mod action_log;
 mod batch_check_in_limit;
 mod errors;
@@ -83,6 +84,7 @@ mod events;
 mod guardian_vote_freshness;
 mod health;
 mod migration;
+mod perf;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
 mod release_lock;
@@ -515,6 +517,7 @@ use soroban_sdk::{
 pub use errors::WillError;
 pub use health::{HealthReport, HealthStatus, StateVerification};
 pub use migration::CURRENT_SCHEMA_VERSION;
+pub use perf::{GasEstimate, PerfDashboard};
 pub use storage::GuardianVoteRecord;
 pub use types::{
     Allocation, Beneficiary, Guardian, GuardianConsent, GuardianSpec, GuardianVoteReason,
@@ -859,6 +862,11 @@ impl WillContract {
         confirmation_delay_seconds: u64,
     ) -> u64 {
         owner.require_auth();
+        perf::record(&env, perf::Op::Create);
+        access::enforce(&env, &owner);
+        for b in beneficiaries.iter() {
+            access::enforce(&env, &b.address);
+        }
 
         // Validate keeper bounty if provided
         let keeper_bounty = match keeper_bounty_bps {
@@ -1186,6 +1194,7 @@ impl WillContract {
     /// - `will_id`: the will to check in on.
     /// - `caller`: the owner or the will's delegate; must authorize this call.
     pub fn check_in(env: Env, will_id: u64, caller: Address) {
+        perf::record(&env, perf::Op::CheckIn);
         caller.require_auth();
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
@@ -1403,6 +1412,7 @@ impl WillContract {
     /// assert_eq!(client.get_will(&will_id).status, WillStatus::Triggered);
     /// ```
     pub fn trigger_will(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Trigger);
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
 
@@ -1615,6 +1625,7 @@ impl WillContract {
     /// - `will_id`: the triggered will to release.
     /// - `caller`: the keeper to receive any keeper bounty, or `None` to forgo it. The caller does not need to authorize this call.
     pub fn release_inheritance(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Release);
         release_lock::acquire(&env, will_id);
         let mut will = load_will(&env, will_id);
         // Release at most once (#739): a will that has already been released
@@ -1748,6 +1759,7 @@ impl WillContract {
     /// client.cancel_will(&will_id, &owner);
     /// ```
     pub fn cancel_will(env: Env, will_id: u64, owner: Address) {
+        perf::record(&env, perf::Op::Cancel);
         owner.require_auth();
         let mut will = load_owned(&env, will_id, &owner);
 
