@@ -457,6 +457,19 @@ mod issue_662_test;
 #[cfg(test)]
 mod issue_700_701_703_711_test;
 
+/// Acceptance tests for the pending contract liquidity-lock API (#850).
+#[cfg(test)]
+mod issue_850_liquidity_lock_test;
+/// Acceptance tests for contract-wide supply-cap enforcement (#849).
+#[cfg(test)]
+mod issue_849_supply_cap_test;
+/// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
+#[cfg(test)]
+mod issue_848_upgradeable_proxy_test;
+/// Acceptance tests for oracle-backed will dispute resolution (#847).
+#[cfg(test)]
+mod issue_847_dispute_oracle_test;
+
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
     Env, Map, Vec,
