@@ -457,6 +457,14 @@ mod issue_630_test;
 #[cfg(test)]
 mod issue_740_test;
 #[cfg(test)]
+mod issue_851_test;
+#[cfg(test)]
+mod issue_852_test;
+#[cfg(test)]
+mod issue_853_test;
+#[cfg(test)]
+mod issue_854_test;
+#[cfg(test)]
 mod property_invariants_test;
 #[cfg(test)]
 mod test_rdj_savyy;
