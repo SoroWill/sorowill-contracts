@@ -102,6 +102,14 @@ pub mod fuzz_harness;
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
 #[cfg(test)]
 mod fuzz_test;
+#[cfg(test)]
+mod issue_835_atomicity_test;
+#[cfg(test)]
+mod issue_836_validation_test;
+#[cfg(test)]
+mod issue_837_logging_test;
+#[cfg(test)]
+mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
@@ -139,6 +147,18 @@ mod test_support;
 /// status that has already changed in storage.
 #[cfg(test)]
 mod issue_663_test;
+
+/// Replay and sequence-gap acceptance coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_test;
+
+/// Sequence-gap detection coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_gap_test;
+
+/// Contract lifecycle state-machine acceptance coverage for issue #834.
+#[cfg(test)]
+mod issue_834_state_machine_test;
 
 // Unit tests for the `will_created` event payload extended with
 // per-token breakdowns (see event_snapshot_test module docs).
@@ -190,6 +210,14 @@ mod issue_361_test;
 mod issue_378_381_test;
 #[cfg(test)]
 mod issue_414_test;
+#[cfg(test)]
+mod issue_839_test;
+#[cfg(test)]
+mod issue_840_test;
+#[cfg(test)]
+mod issue_841_test;
+#[cfg(test)]
+mod issue_842_test;
 
 /// Regression test for issue #424: `get_time_until_deadline` returns a
 /// negative `i64` (not a huge wrapped value) when the deadline is in the past.
@@ -438,6 +466,14 @@ mod issue_630_test;
 #[cfg(test)]
 mod issue_740_test;
 #[cfg(test)]
+mod issue_851_test;
+#[cfg(test)]
+mod issue_852_test;
+#[cfg(test)]
+mod issue_853_test;
+#[cfg(test)]
+mod issue_854_test;
+#[cfg(test)]
 mod property_invariants_test;
 #[cfg(test)]
 mod test_rdj_savyy;
@@ -457,6 +493,19 @@ mod issue_662_test;
 /// Regression tests for issues #700, #701, #703, and #711.
 #[cfg(test)]
 mod issue_700_701_703_711_test;
+
+/// Acceptance tests for the pending contract liquidity-lock API (#850).
+#[cfg(test)]
+mod issue_850_liquidity_lock_test;
+/// Acceptance tests for contract-wide supply-cap enforcement (#849).
+#[cfg(test)]
+mod issue_849_supply_cap_test;
+/// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
+#[cfg(test)]
+mod issue_848_upgradeable_proxy_test;
+/// Acceptance tests for oracle-backed will dispute resolution (#847).
+#[cfg(test)]
+mod issue_847_dispute_oracle_test;
 
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
@@ -7251,4 +7300,13 @@ fn record_transition(
 }
 
 #[cfg(test)]
-mod health_test;
+mod issue_843_test;
+
+#[cfg(test)]
+mod issue_845_test;
+
+#[cfg(test)]
+mod issue_844_test;
+
+#[cfg(test)]
+mod issue_846_test;
