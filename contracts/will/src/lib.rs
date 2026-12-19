@@ -81,6 +81,7 @@ mod batch_check_in_limit;
 mod errors;
 mod events;
 mod guardian_vote_freshness;
+mod guards;
 mod migration;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
@@ -459,10 +460,11 @@ mod issue_700_701_703_711_test;
 
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
-    Env, Map, Vec,
+    BytesN, Env, Map, Vec,
 };
 
 pub use errors::WillError;
+pub use guards::{OperationWindow, Permission, RateLimit, Role};
 pub use migration::CURRENT_SCHEMA_VERSION;
 pub use storage::GuardianVoteRecord;
 pub use types::{
@@ -808,6 +810,8 @@ impl WillContract {
         confirmation_delay_seconds: u64,
     ) -> u64 {
         owner.require_auth();
+        guards::enforce_window(&env);
+        guards::enforce_rate_limit(&env, &owner);
 
         // Validate keeper bounty if provided
         let keeper_bounty = match keeper_bounty_bps {
@@ -3084,6 +3088,109 @@ impl WillContract {
             computed,
             consistent,
         }
+    }
+
+    /// One-time setup of the authorization model (#871): makes `admin` the
+    /// `Admin` role holder. Requires `admin`'s auth.
+    ///
+    /// # Panics
+    /// - [`WillError::RolesAlreadyInitialized`] on a second call.
+    pub fn init_roles(env: Env, admin: Address) {
+        guards::init_roles(&env, &admin);
+    }
+
+    /// Grants (`Some`) or revokes (`None`) a role. Needs `ManageRoles`.
+    pub fn set_role(env: Env, caller: Address, who: Address, role: Option<Role>) {
+        guards::require_permission(&env, &caller, Permission::ManageRoles);
+        guards::set_role(&env, &who, role);
+    }
+
+    /// Returns the role held by `who`, if any.
+    pub fn get_role(env: Env, who: Address) -> Option<Role> {
+        guards::role_of(&env, &who)
+    }
+
+    /// Returns whether `who` holds `perm` through its role.
+    pub fn has_permission(env: Env, who: Address, perm: Permission) -> bool {
+        guards::has_permission(&env, &who, perm)
+    }
+
+    /// Configures the per-address `create_will` rate limit (#878):
+    /// at most `max_ops` per `window_secs` for each owner; `max_ops == 0`
+    /// disables it. Needs `ConfigureLimits`.
+    pub fn set_rate_limit(env: Env, caller: Address, max_ops: u32, window_secs: u64) {
+        guards::require_permission(&env, &caller, Permission::ConfigureLimits);
+        guards::set_rate_limit(
+            &env,
+            RateLimit {
+                max_ops,
+                window_secs,
+            },
+        );
+    }
+
+    /// Returns the configured rate limit.
+    pub fn get_rate_limit(env: Env) -> RateLimit {
+        guards::rate_limit(&env)
+    }
+
+    /// Restricts `create_will` to the UTC hours `[start_hour, end_hour)` (#877);
+    /// equal hours disable the restriction. Needs `ConfigureWindow`.
+    ///
+    /// # Panics
+    /// - [`WillError::InvalidPeriod`] if an hour exceeds 23.
+    pub fn set_operation_window(env: Env, caller: Address, start_hour: u32, end_hour: u32) {
+        guards::require_permission(&env, &caller, Permission::ConfigureWindow);
+        guards::set_window(
+            &env,
+            OperationWindow {
+                start_hour,
+                end_hour,
+            },
+        );
+    }
+
+    /// Returns the configured operation window.
+    pub fn get_operation_window(env: Env) -> OperationWindow {
+        guards::window(&env)
+    }
+
+    /// Registers the ed25519 key whose signatures authorize `signed_check_in`
+    /// (#870). Owner only.
+    pub fn set_signing_key(env: Env, will_id: u64, owner: Address, key: BytesN<32>) {
+        owner.require_auth();
+        load_owned(&env, will_id, &owner);
+        guards::set_signing_key(&env, will_id, &key);
+    }
+
+    /// Returns the nonce the next signed check-in for `will_id` must use.
+    pub fn get_signing_nonce(env: Env, will_id: u64) -> u64 {
+        guards::next_nonce(&env, will_id)
+    }
+
+    /// Check-in authorized by an ed25519 signature instead of a Soroban auth
+    /// entry, so a relayer can submit it. The signature covers
+    /// `xdr(contract) || will_id || nonce`; nonces are strictly sequential, so a
+    /// replayed or out-of-order signature fails.
+    ///
+    /// # Panics
+    /// - [`WillError::SigningKeyNotSet`] if no key is registered.
+    /// - [`WillError::ReplayedNonce`] if `nonce` is not the expected next nonce.
+    /// - a host error if the signature is invalid.
+    pub fn signed_check_in(env: Env, will_id: u64, nonce: u64, signature: BytesN<64>) {
+        let mut will = load_will(&env, will_id);
+        assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
+        guards::verify_and_consume(&env, will_id, nonce, &signature);
+        let now = env.ledger().timestamp();
+        assert_timestamp_progression(&env, &will, now);
+        will.last_checkin = now;
+        storage::save_will_guardians_unchanged(&env, &will);
+        events::check_in(
+            &env,
+            will_id,
+            &will.owner,
+            now + will.checkin_period_days * SECONDS_PER_DAY,
+        );
     }
 
     /// Repairs bookkeeping drift (#441) by overwriting the stored protocol
@@ -7213,3 +7320,6 @@ fn record_transition(
     };
     storage::append_history(env, will_id, &transition);
 }
+
+#[cfg(test)]
+mod guards_test;
