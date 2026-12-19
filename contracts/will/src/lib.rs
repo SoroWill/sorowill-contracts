@@ -7222,3 +7222,6 @@ mod issue_845_test;
 
 #[cfg(test)]
 mod issue_844_test;
+
+#[cfg(test)]
+mod issue_846_test;
