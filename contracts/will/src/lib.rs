@@ -7216,3 +7216,6 @@ fn record_transition(
 
 #[cfg(test)]
 mod issue_843_test;
+
+#[cfg(test)]
+mod issue_845_test;
