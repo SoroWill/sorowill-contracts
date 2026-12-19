@@ -209,6 +209,14 @@ mod issue_361_test;
 mod issue_378_381_test;
 #[cfg(test)]
 mod issue_414_test;
+#[cfg(test)]
+mod issue_839_test;
+#[cfg(test)]
+mod issue_840_test;
+#[cfg(test)]
+mod issue_841_test;
+#[cfg(test)]
+mod issue_842_test;
 
 /// Regression test for issue #424: `get_time_until_deadline` returns a
 /// negative `i64` (not a huge wrapped value) when the deadline is in the past.
