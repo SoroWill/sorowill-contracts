@@ -7217,3 +7217,7 @@ fn record_transition(
 /// Acceptance coverage for emergency withdrawal (issue #859).
 #[cfg(test)]
 mod issue_859_emergency_withdrawal_test;
+
+/// Acceptance coverage for performance analytics (issue #860).
+#[cfg(test)]
+mod issue_860_performance_analytics_test;
