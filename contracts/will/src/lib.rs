@@ -101,6 +101,14 @@ pub mod fuzz_harness;
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
 #[cfg(test)]
 mod fuzz_test;
+#[cfg(test)]
+mod issue_835_atomicity_test;
+#[cfg(test)]
+mod issue_836_validation_test;
+#[cfg(test)]
+mod issue_837_logging_test;
+#[cfg(test)]
+mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
