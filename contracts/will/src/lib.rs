@@ -147,6 +147,18 @@ mod test_support;
 #[cfg(test)]
 mod issue_663_test;
 
+/// Replay and sequence-gap acceptance coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_test;
+
+/// Sequence-gap detection coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_gap_test;
+
+/// Contract lifecycle state-machine acceptance coverage for issue #834.
+#[cfg(test)]
+mod issue_834_state_machine_test;
+
 // Unit tests for the `will_created` event payload extended with
 // per-token breakdowns (see event_snapshot_test module docs).
 // mod event_snapshot_test; // TODO: ContractEvents API changed in soroban-sdk v28
