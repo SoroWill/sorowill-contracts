@@ -76,13 +76,15 @@
 //!   balance-moving or lifecycle transitions). `archive_will` removes a
 //!   `Released` or `Cancelled` will from active storage once settled.
 
+mod access;
 mod action_log;
 mod batch_check_in_limit;
 mod errors;
 mod events;
 mod guardian_vote_freshness;
-mod guards;
+mod health;
 mod migration;
+mod perf;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
 mod release_lock;
@@ -102,6 +104,14 @@ pub mod fuzz_harness;
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
 #[cfg(test)]
 mod fuzz_test;
+#[cfg(test)]
+mod issue_835_atomicity_test;
+#[cfg(test)]
+mod issue_836_validation_test;
+#[cfg(test)]
+mod issue_837_logging_test;
+#[cfg(test)]
+mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
@@ -139,6 +149,18 @@ mod test_support;
 /// status that has already changed in storage.
 #[cfg(test)]
 mod issue_663_test;
+
+/// Replay and sequence-gap acceptance coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_test;
+
+/// Sequence-gap detection coverage for issue #833.
+#[cfg(test)]
+mod issue_833_replay_gap_test;
+
+/// Contract lifecycle state-machine acceptance coverage for issue #834.
+#[cfg(test)]
+mod issue_834_state_machine_test;
 
 // Unit tests for the `will_created` event payload extended with
 // per-token breakdowns (see event_snapshot_test module docs).
@@ -190,6 +212,14 @@ mod issue_361_test;
 mod issue_378_381_test;
 #[cfg(test)]
 mod issue_414_test;
+#[cfg(test)]
+mod issue_839_test;
+#[cfg(test)]
+mod issue_840_test;
+#[cfg(test)]
+mod issue_841_test;
+#[cfg(test)]
+mod issue_842_test;
 
 /// Regression test for issue #424: `get_time_until_deadline` returns a
 /// negative `i64` (not a huge wrapped value) when the deadline is in the past.
@@ -438,6 +468,14 @@ mod issue_630_test;
 #[cfg(test)]
 mod issue_740_test;
 #[cfg(test)]
+mod issue_851_test;
+#[cfg(test)]
+mod issue_852_test;
+#[cfg(test)]
+mod issue_853_test;
+#[cfg(test)]
+mod issue_854_test;
+#[cfg(test)]
 mod property_invariants_test;
 #[cfg(test)]
 mod test_rdj_savyy;
@@ -458,14 +496,28 @@ mod issue_662_test;
 #[cfg(test)]
 mod issue_700_701_703_711_test;
 
+/// Acceptance tests for the pending contract liquidity-lock API (#850).
+#[cfg(test)]
+mod issue_850_liquidity_lock_test;
+/// Acceptance tests for contract-wide supply-cap enforcement (#849).
+#[cfg(test)]
+mod issue_849_supply_cap_test;
+/// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
+#[cfg(test)]
+mod issue_848_upgradeable_proxy_test;
+/// Acceptance tests for oracle-backed will dispute resolution (#847).
+#[cfg(test)]
+mod issue_847_dispute_oracle_test;
+
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
     BytesN, Env, Map, Vec,
 };
 
 pub use errors::WillError;
-pub use guards::{OperationWindow, Permission, RateLimit, Role};
+pub use health::{HealthReport, HealthStatus, StateVerification};
 pub use migration::CURRENT_SCHEMA_VERSION;
+pub use perf::{GasEstimate, PerfDashboard};
 pub use storage::GuardianVoteRecord;
 pub use types::{
     Allocation, Beneficiary, Guardian, GuardianConsent, GuardianSpec, GuardianVoteReason,
@@ -810,8 +862,11 @@ impl WillContract {
         confirmation_delay_seconds: u64,
     ) -> u64 {
         owner.require_auth();
-        guards::enforce_window(&env);
-        guards::enforce_rate_limit(&env, &owner);
+        perf::record(&env, perf::Op::Create);
+        access::enforce(&env, &owner);
+        for b in beneficiaries.iter() {
+            access::enforce(&env, &b.address);
+        }
 
         // Validate keeper bounty if provided
         let keeper_bounty = match keeper_bounty_bps {
@@ -1139,6 +1194,7 @@ impl WillContract {
     /// - `will_id`: the will to check in on.
     /// - `caller`: the owner or the will's delegate; must authorize this call.
     pub fn check_in(env: Env, will_id: u64, caller: Address) {
+        perf::record(&env, perf::Op::CheckIn);
         caller.require_auth();
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
@@ -1356,6 +1412,7 @@ impl WillContract {
     /// assert_eq!(client.get_will(&will_id).status, WillStatus::Triggered);
     /// ```
     pub fn trigger_will(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Trigger);
         let mut will = load_will(&env, will_id);
         assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
 
@@ -1568,6 +1625,7 @@ impl WillContract {
     /// - `will_id`: the triggered will to release.
     /// - `caller`: the keeper to receive any keeper bounty, or `None` to forgo it. The caller does not need to authorize this call.
     pub fn release_inheritance(env: Env, will_id: u64, caller: Option<Address>) {
+        perf::record(&env, perf::Op::Release);
         release_lock::acquire(&env, will_id);
         let mut will = load_will(&env, will_id);
         // Release at most once (#739): a will that has already been released
@@ -1701,6 +1759,7 @@ impl WillContract {
     /// client.cancel_will(&will_id, &owner);
     /// ```
     pub fn cancel_will(env: Env, will_id: u64, owner: Address) {
+        perf::record(&env, perf::Op::Cancel);
         owner.require_auth();
         let mut will = load_owned(&env, will_id, &owner);
 
@@ -3090,107 +3149,38 @@ impl WillContract {
         }
     }
 
-    /// One-time setup of the authorization model (#871): makes `admin` the
-    /// `Admin` role holder. Requires `admin`'s auth.
+    /// Read-only state verification (#884): checks the consistency rules of
+    /// one will (balance mirror, non-negative balances, cancelled wills empty,
+    /// triggered wills carry a trigger time, supported schema) and reports each
+    /// violation as a symbol in [`StateVerification::issues`].
     ///
     /// # Panics
-    /// - [`WillError::RolesAlreadyInitialized`] on a second call.
-    pub fn init_roles(env: Env, admin: Address) {
-        guards::init_roles(&env, &admin);
+    /// - [`WillError::WillNotFound`] if the will does not exist.
+    pub fn verify_will_state(env: Env, will_id: u64) -> StateVerification {
+        let will = match storage::load_will(&env, will_id) {
+            Ok(w) => w,
+            Err(e) => soroban_sdk::panic_with_error!(&env, e),
+        };
+        health::verify(&env, &will)
     }
 
-    /// Grants (`Some`) or revokes (`None`) a role. Needs `ManageRoles`.
-    pub fn set_role(env: Env, caller: Address, who: Address, role: Option<Role>) {
-        guards::require_permission(&env, &caller, Permission::ManageRoles);
-        guards::set_role(&env, &who, role);
-    }
-
-    /// Returns the role held by `who`, if any.
-    pub fn get_role(env: Env, who: Address) -> Option<Role> {
-        guards::role_of(&env, &who)
-    }
-
-    /// Returns whether `who` holds `perm` through its role.
-    pub fn has_permission(env: Env, who: Address, perm: Permission) -> bool {
-        guards::has_permission(&env, &who, perm)
-    }
-
-    /// Configures the per-address `create_will` rate limit (#878):
-    /// at most `max_ops` per `window_secs` for each owner; `max_ops == 0`
-    /// disables it. Needs `ConfigureLimits`.
-    pub fn set_rate_limit(env: Env, caller: Address, max_ops: u32, window_secs: u64) {
-        guards::require_permission(&env, &caller, Permission::ConfigureLimits);
-        guards::set_rate_limit(
-            &env,
-            RateLimit {
-                max_ops,
-                window_secs,
+    /// Read-only health check (#883): reports version, active will count and
+    /// whether protocol stats are consistent. `alert` is true when the
+    /// contract is `Degraded` and monitors should page.
+    pub fn health_check(env: Env) -> HealthReport {
+        let audit = Self::audit_protocol_stats(env);
+        let ok = audit.consistent;
+        HealthReport {
+            contract_version: CONTRACT_VERSION,
+            status: if ok {
+                HealthStatus::Healthy
+            } else {
+                HealthStatus::Degraded
             },
-        );
-    }
-
-    /// Returns the configured rate limit.
-    pub fn get_rate_limit(env: Env) -> RateLimit {
-        guards::rate_limit(&env)
-    }
-
-    /// Restricts `create_will` to the UTC hours `[start_hour, end_hour)` (#877);
-    /// equal hours disable the restriction. Needs `ConfigureWindow`.
-    ///
-    /// # Panics
-    /// - [`WillError::InvalidPeriod`] if an hour exceeds 23.
-    pub fn set_operation_window(env: Env, caller: Address, start_hour: u32, end_hour: u32) {
-        guards::require_permission(&env, &caller, Permission::ConfigureWindow);
-        guards::set_window(
-            &env,
-            OperationWindow {
-                start_hour,
-                end_hour,
-            },
-        );
-    }
-
-    /// Returns the configured operation window.
-    pub fn get_operation_window(env: Env) -> OperationWindow {
-        guards::window(&env)
-    }
-
-    /// Registers the ed25519 key whose signatures authorize `signed_check_in`
-    /// (#870). Owner only.
-    pub fn set_signing_key(env: Env, will_id: u64, owner: Address, key: BytesN<32>) {
-        owner.require_auth();
-        load_owned(&env, will_id, &owner);
-        guards::set_signing_key(&env, will_id, &key);
-    }
-
-    /// Returns the nonce the next signed check-in for `will_id` must use.
-    pub fn get_signing_nonce(env: Env, will_id: u64) -> u64 {
-        guards::next_nonce(&env, will_id)
-    }
-
-    /// Check-in authorized by an ed25519 signature instead of a Soroban auth
-    /// entry, so a relayer can submit it. The signature covers
-    /// `xdr(contract) || will_id || nonce`; nonces are strictly sequential, so a
-    /// replayed or out-of-order signature fails.
-    ///
-    /// # Panics
-    /// - [`WillError::SigningKeyNotSet`] if no key is registered.
-    /// - [`WillError::ReplayedNonce`] if `nonce` is not the expected next nonce.
-    /// - a host error if the signature is invalid.
-    pub fn signed_check_in(env: Env, will_id: u64, nonce: u64, signature: BytesN<64>) {
-        let mut will = load_will(&env, will_id);
-        assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
-        guards::verify_and_consume(&env, will_id, nonce, &signature);
-        let now = env.ledger().timestamp();
-        assert_timestamp_progression(&env, &will, now);
-        will.last_checkin = now;
-        storage::save_will_guardians_unchanged(&env, &will);
-        events::check_in(
-            &env,
-            will_id,
-            &will.owner,
-            now + will.checkin_period_days * SECONDS_PER_DAY,
-        );
+            active_will_count: audit.stored.active_will_count,
+            stats_consistent: ok,
+            alert: !ok,
+        }
     }
 
     /// Repairs bookkeeping drift (#441) by overwriting the stored protocol
@@ -7322,4 +7312,13 @@ fn record_transition(
 }
 
 #[cfg(test)]
-mod guards_test;
+mod issue_843_test;
+
+#[cfg(test)]
+mod issue_845_test;
+
+#[cfg(test)]
+mod issue_844_test;
+
+#[cfg(test)]
+mod issue_846_test;

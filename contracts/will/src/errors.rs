@@ -477,18 +477,14 @@ pub enum WillError {
     /// An internal division used a zero divisor. Surfaced as a clear error
     /// instead of panicking the host on the division itself (#802).
     DivisionByZero = 68,
-    /// The caller's role lacks the required permission (#871).
-    NotAuthorized = 69,
-    /// The per-address rate limit was exceeded (#878).
-    RateLimitExceeded = 70,
-    /// The operation is outside the configured time window (#877).
-    OutsideOperationWindow = 71,
-    /// The signature nonce was already used or is out of order (#870).
-    ReplayedNonce = 72,
-    /// No signing key is registered for the will (#870).
-    SigningKeyNotSet = 73,
-    /// The authorization model is already initialized (#871).
-    RolesAlreadyInitialized = 74,
+    /// An admin is already configured (#879/#880).
+    AdminAlreadySet = 69,
+    /// The caller is not the admin, or no admin has been set.
+    NotAdmin = 70,
+    /// An address on the blacklist cannot create wills or be a beneficiary (#880).
+    AddressBlacklisted = 71,
+    /// The whitelist is enabled and the address is not on it (#879).
+    AddressNotWhitelisted = 72,
 }
 
 impl WillError {
@@ -564,12 +560,10 @@ impl WillError {
             | Self::GuardianCooldownCannotDecrease
             | Self::WeakPreimageSalt
             | Self::OwnerCannotBeBeneficiary
-            | Self::NotAuthorized
-            | Self::RateLimitExceeded
-            | Self::OutsideOperationWindow
-            | Self::ReplayedNonce
-            | Self::SigningKeyNotSet
-            | Self::RolesAlreadyInitialized
+            | Self::AdminAlreadySet
+            | Self::NotAdmin
+            | Self::AddressBlacklisted
+            | Self::AddressNotWhitelisted
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }

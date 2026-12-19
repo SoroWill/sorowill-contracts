@@ -122,27 +122,8 @@ fn profile_public_entry_points() {
     profile!(get_guardian_vote_expiry(&main));
     profile!(get_protocol_stats());
     profile!(audit_protocol_stats());
-    let admin = Address::generate(&env);
-    profile!(init_roles(&admin));
-    profile!(set_role(
-        &admin,
-        &Address::generate(&env),
-        &Some(will::Role::Operator)
-    ));
-    profile!(get_role(&admin));
-    profile!(has_permission(&admin, &will::Permission::ManageRoles));
-    profile!(set_rate_limit(&admin, &0, &0));
-    profile!(get_rate_limit());
-    profile!(set_operation_window(&admin, &0, &0));
-    profile!(get_operation_window());
-    profile!(set_signing_key(
-        &main,
-        &owner,
-        &soroban_sdk::BytesN::from_array(&env, &[1; 32])
-    ));
-    profile!(get_signing_nonce(&main));
-    // signed_check_in needs a valid signature; covered in src/guards_test.rs.
-    measured.insert("signed_check_in");
+    profile!(health_check());
+    profile!(verify_will_state(&main));
     profile!(repair_protocol_stats());
     profile!(get_wills_by_owner(&owner, &None, &10));
     profile!(get_owner_stats(&owner));
