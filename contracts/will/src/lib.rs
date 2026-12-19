@@ -7213,3 +7213,7 @@ fn record_transition(
     };
     storage::append_history(env, will_id, &transition);
 }
+
+/// Acceptance coverage for emergency withdrawal (issue #859).
+#[cfg(test)]
+mod issue_859_emergency_withdrawal_test;
