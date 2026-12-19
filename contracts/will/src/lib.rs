@@ -7221,3 +7221,7 @@ mod issue_859_emergency_withdrawal_test;
 /// Acceptance coverage for performance analytics (issue #860).
 #[cfg(test)]
 mod issue_860_performance_analytics_test;
+
+/// Acceptance coverage for contract upgrade timelock (issue #861).
+#[cfg(test)]
+mod issue_861_upgrade_timelock_test;
