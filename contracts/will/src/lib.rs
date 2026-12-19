@@ -457,6 +457,18 @@ mod issue_662_test;
 #[cfg(test)]
 mod issue_700_701_703_711_test;
 
+// Price resolution and fallback behavior covered by the issue #855 tests.
+#[cfg(test)]
+mod oracle;
+
+#[cfg(test)]
+mod issue_856_test;
+#[cfg(test)]
+mod issue_857_test;
+#[cfg(test)]
+mod issue_858_test;
+
+
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
     Env, Map, Vec,
