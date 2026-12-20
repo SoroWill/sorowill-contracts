@@ -83,6 +83,7 @@ mod errors;
 mod events;
 mod guardian_vote_freshness;
 mod health;
+mod will_signature;
 mod will_state_machine;
 mod migration;
 mod perf;
@@ -116,6 +117,8 @@ mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
+#[cfg(test)]
+mod makeem_signature_test;
 #[cfg(test)]
 mod makeem_state_machine_test;
 
