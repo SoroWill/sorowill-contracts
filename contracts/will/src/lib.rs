@@ -86,6 +86,7 @@ mod health;
 mod migration;
 mod perf;
 mod will_access;
+mod will_audit;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
 mod release_lock;
@@ -446,6 +447,8 @@ mod split_will_test;
 mod test_valreb001;
 #[cfg(test)]
 mod valreb_access_test;
+#[cfg(test)]
+mod valreb_audit_test;
 // NOTE: `test.rs` (5800+ lines) is intentionally NOT wired in here. It
 // predates the current multi-token/Allocation-enum contract API entirely
 // (it exclusively uses a removed single-token `basis_points` signature) and

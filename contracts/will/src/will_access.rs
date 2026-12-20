@@ -97,6 +97,7 @@ pub(crate) fn require_role(env: &Env, will: &Will, caller: &Address, allowed: &[
 #[contractimpl]
 impl WillContract {
     /// Grants `role` to `grantee` on `will_id`. Owner only.
+    #[allow(deprecated)]
     pub fn vr_grant_role(env: Env, will_id: u64, grantee: Address, role: VrRole) {
         let will = load(&env, will_id);
         will.owner.require_auth();
@@ -108,9 +109,11 @@ impl WillContract {
             .set(&VrKey::Role(will_id, grantee.clone()), &role);
         env.events()
             .publish((symbol_short!("vr_grant"), will_id), (grantee, role));
+        crate::will_audit::record(&env, will_id, &will.owner, symbol_short!("grant"));
     }
 
     /// Revokes the role held by `grantee`. Owner only.
+    #[allow(deprecated)]
     pub fn vr_revoke_role(env: Env, will_id: u64, grantee: Address) {
         let will = load(&env, will_id);
         will.owner.require_auth();
@@ -122,6 +125,7 @@ impl WillContract {
             .remove(&VrKey::Role(will_id, grantee.clone()));
         env.events()
             .publish((symbol_short!("vr_revoke"), will_id), grantee);
+        crate::will_audit::record(&env, will_id, &will.owner, symbol_short!("revoke"));
     }
 
     /// Returns the role held by `who` on `will_id`, if any.
