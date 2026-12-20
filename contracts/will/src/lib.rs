@@ -85,6 +85,7 @@ mod guardian_vote_freshness;
 mod health;
 mod will_signature;
 mod will_state_machine;
+mod will_validation;
 mod will_version_info;
 mod migration;
 mod perf;
@@ -122,6 +123,8 @@ mod test_dev_makeem;
 mod makeem_signature_test;
 #[cfg(test)]
 mod makeem_state_machine_test;
+#[cfg(test)]
+mod makeem_validation_test;
 #[cfg(test)]
 mod makeem_version_test;
 
