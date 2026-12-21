@@ -7346,3 +7346,5 @@ mod issue_844_test;
 
 #[cfg(test)]
 mod issue_846_test;
+
+mod will_hardening;
