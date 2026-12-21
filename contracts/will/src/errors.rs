@@ -485,6 +485,22 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
+    /// The requested diff/branch/tag/merge target does not exist.
+    ///
+    /// **Cause:** an unknown version, branch name, or tag name was referenced.
+    /// **Recovery:** check `contract_diff`/`contract_branch`/`contract_tags`
+    /// listings before retrying.
+    /// **Example:** diffing against a branch that was never created.
+    VersionNotFound = 73,
+    /// A branch, tag, or merge operation conflicted with existing state.
+    ///
+    /// **Cause:** creating a branch/tag name that already exists, or merging
+    /// two versions whose changes cannot be reconciled automatically.
+    /// **Recovery:** choose a different name, or resolve the conflicting
+    /// fields manually before retrying the merge.
+    /// **Example:** merging two branches that both changed the same field to
+    /// different values.
+    VersionConflict = 74,
 }
 
 impl WillError {
@@ -564,7 +580,9 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
-            | Self::GuardianWeightOverflow => ErrorCategory::User,
+            | Self::GuardianWeightOverflow
+            | Self::VersionNotFound
+            | Self::VersionConflict => ErrorCategory::User,
         }
     }
 

@@ -78,6 +78,10 @@
 
 mod access;
 mod action_log;
+mod contract_branch;
+mod contract_diff;
+mod contract_merge;
+mod contract_tags;
 mod batch_check_in_limit;
 mod errors;
 mod events;
