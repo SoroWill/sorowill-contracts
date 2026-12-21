@@ -83,6 +83,10 @@ mod errors;
 mod events;
 mod guardian_vote_freshness;
 mod health;
+mod will_signature;
+mod will_state_machine;
+mod will_validation;
+mod will_version_info;
 mod migration;
 mod perf;
 mod will_access;
@@ -119,6 +123,14 @@ mod issue_838_config_test;
 mod grace_boundary;
 #[cfg(test)]
 mod test_dev_makeem;
+#[cfg(test)]
+mod makeem_signature_test;
+#[cfg(test)]
+mod makeem_state_machine_test;
+#[cfg(test)]
+mod makeem_validation_test;
+#[cfg(test)]
+mod makeem_version_test;
 
 /// Unit tests for the mixed percentage/fixed-amount `Allocation` model.
 #[cfg(test)]
