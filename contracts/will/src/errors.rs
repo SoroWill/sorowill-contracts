@@ -485,6 +485,26 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
+    /// An isolated operation conflicted with another isolated operation
+    /// already in progress on the same will (#957).
+    IsolationConflict = 73,
+    /// No recovery point exists for the given will, so `recover_will` has
+    /// nothing to restore (#958).
+    NoRecoveryPoint = 74,
+    /// The recovery point's integrity check failed, so restoring it would
+    /// leave the will in an inconsistent state (#958).
+    RecoveryVerificationFailed = 75,
+    /// No checkpoint exists at the requested index for this will (#959).
+    CheckpointNotFound = 76,
+    /// The will already holds the maximum number of checkpoints and the
+    /// caller must prune before creating another (#959).
+    CheckpointLimitReached = 77,
+    /// The supplied nonce has already been consumed for this address, so the
+    /// call is rejected as a possible replay (#960).
+    NonceAlreadyUsed = 78,
+    /// The supplied signature did not verify against the expected signer
+    /// for a replay-protected operation (#960).
+    InvalidReplaySignature = 79,
 }
 
 impl WillError {
@@ -500,7 +520,9 @@ impl WillError {
             | Self::InvalidTimestamp
             | Self::TokenTransferFailed
             | Self::ReleaseInProgress
-            | Self::DivisionByZero => ErrorCategory::System,
+            | Self::DivisionByZero
+            | Self::RecoveryVerificationFailed
+            | Self::CheckpointLimitReached => ErrorCategory::System,
 
             Self::WillNotFound
             | Self::NotOwner
@@ -564,7 +586,12 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
-            | Self::GuardianWeightOverflow => ErrorCategory::User,
+            | Self::GuardianWeightOverflow
+            | Self::IsolationConflict
+            | Self::NoRecoveryPoint
+            | Self::CheckpointNotFound
+            | Self::NonceAlreadyUsed
+            | Self::InvalidReplaySignature => ErrorCategory::User,
         }
     }
 

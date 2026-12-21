@@ -7348,3 +7348,19 @@ mod issue_844_test;
 mod issue_846_test;
 
 mod will_hardening;
+
+pub mod contract_isolation;
+#[cfg(test)]
+mod issue_957_test;
+
+pub mod contract_recovery;
+#[cfg(test)]
+mod issue_958_test;
+
+pub mod contract_checkpoint;
+#[cfg(test)]
+mod issue_959_test;
+
+pub mod replay_protection;
+#[cfg(test)]
+mod issue_960_test;
