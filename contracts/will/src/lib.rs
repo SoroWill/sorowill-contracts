@@ -100,6 +100,19 @@ mod status_transition;
 mod storage;
 mod types;
 
+mod contract_test_framework;
+mod contract_benchmark;
+mod contract_profiling;
+mod contract_debugger;
+#[cfg(test)]
+mod issue_931_test_framework_test;
+#[cfg(test)]
+mod issue_932_benchmark_test;
+#[cfg(test)]
+mod issue_933_profiling_test;
+#[cfg(test)]
+mod issue_934_debugger_test;
+
 mod batch_atomicity;
 /// Reusable harness that drives entry points with arbitrary input and asserts
 /// the contract's invariants. Shared by the `proptest` suite in
