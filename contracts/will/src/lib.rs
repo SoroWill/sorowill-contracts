@@ -85,6 +85,10 @@ mod guardian_vote_freshness;
 mod health;
 mod migration;
 mod perf;
+mod will_access;
+mod will_audit;
+mod will_expiry;
+mod will_rollback;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
 mod release_lock;
@@ -443,6 +447,14 @@ mod set_delegate_test;
 mod split_will_test;
 #[cfg(test)]
 mod test_valreb001;
+#[cfg(test)]
+mod valreb_access_test;
+#[cfg(test)]
+mod valreb_audit_test;
+#[cfg(test)]
+mod valreb_rollback_test;
+#[cfg(test)]
+mod valreb_expiry_test;
 // NOTE: `test.rs` (5800+ lines) is intentionally NOT wired in here. It
 // predates the current multi-token/Allocation-enum contract API entirely
 // (it exclusively uses a removed single-token `basis_points` signature) and
