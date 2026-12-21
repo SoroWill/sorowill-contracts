@@ -485,6 +485,18 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
+    /// A consistency check found the will's stored state violates an
+    /// invariant that normal writes always maintain (#953).
+    ConsistencyViolation = 73,
+    /// An integrity checksum did not match the will's stored data,
+    /// indicating corruption (#954).
+    IntegrityCheckFailed = 74,
+    /// An atomic operation was rolled back because one of its steps failed
+    /// (#955).
+    AtomicOperationFailed = 75,
+    /// No durable snapshot exists for the requested will, so recovery after
+    /// a failure cannot proceed (#956).
+    NoDurableSnapshot = 76,
 }
 
 impl WillError {
@@ -564,6 +576,10 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
+            | Self::ConsistencyViolation
+            | Self::IntegrityCheckFailed
+            | Self::AtomicOperationFailed
+            | Self::NoDurableSnapshot
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }
