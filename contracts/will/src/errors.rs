@@ -485,26 +485,18 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
-    /// An isolated operation conflicted with another isolated operation
-    /// already in progress on the same will (#957).
-    IsolationConflict = 73,
-    /// No recovery point exists for the given will, so `recover_will` has
-    /// nothing to restore (#958).
-    NoRecoveryPoint = 74,
-    /// The recovery point's integrity check failed, so restoring it would
-    /// leave the will in an inconsistent state (#958).
-    RecoveryVerificationFailed = 75,
-    /// No checkpoint exists at the requested index for this will (#959).
-    CheckpointNotFound = 76,
-    /// The will already holds the maximum number of checkpoints and the
-    /// caller must prune before creating another (#959).
-    CheckpointLimitReached = 77,
-    /// The supplied nonce has already been consumed for this address, so the
-    /// call is rejected as a possible replay (#960).
-    NonceAlreadyUsed = 78,
-    /// The supplied signature did not verify against the expected signer
-    /// for a replay-protected operation (#960).
-    InvalidReplaySignature = 79,
+    /// Decryption failed: the ciphertext's embedded key-id/checksum does not
+    /// match the provided key, or the ciphertext is malformed (#923).
+    DecryptionFailed = 73,
+    /// Decompression failed: the compressed buffer's header or encoded run
+    /// stream is malformed or inconsistent (#924).
+    DecompressionFailed = 74,
+    /// A migration tool operation was asked to run on an unsupported or
+    /// out-of-range target schema version (#925).
+    InvalidMigrationTarget = 75,
+    /// A snapshot could not be restored because it fails its own consistency
+    /// check (e.g. a tampered or truncated checksum) (#926).
+    InvalidSnapshot = 76,
 }
 
 impl WillError {
@@ -520,9 +512,10 @@ impl WillError {
             | Self::InvalidTimestamp
             | Self::TokenTransferFailed
             | Self::ReleaseInProgress
-            | Self::DivisionByZero
-            | Self::RecoveryVerificationFailed
-            | Self::CheckpointLimitReached => ErrorCategory::System,
+            | Self::DecryptionFailed
+            | Self::DecompressionFailed
+            | Self::InvalidSnapshot
+            | Self::DivisionByZero => ErrorCategory::System,
 
             Self::WillNotFound
             | Self::NotOwner
@@ -586,12 +579,8 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
-            | Self::GuardianWeightOverflow
-            | Self::IsolationConflict
-            | Self::NoRecoveryPoint
-            | Self::CheckpointNotFound
-            | Self::NonceAlreadyUsed
-            | Self::InvalidReplaySignature => ErrorCategory::User,
+            | Self::InvalidMigrationTarget
+            | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }
 

@@ -88,6 +88,10 @@ mod will_state_machine;
 mod will_validation;
 mod will_version_info;
 mod migration;
+mod migration_tool;
+mod contract_encryption;
+mod contract_compression;
+mod contract_snapshot;
 mod perf;
 mod will_access;
 mod will_audit;
@@ -7349,18 +7353,19 @@ mod issue_846_test;
 
 mod will_hardening;
 
-pub mod contract_isolation;
-#[cfg(test)]
-mod issue_957_test;
+pub mod contract_transformation;
+pub mod contract_normalization;
+pub mod contract_validation_rules;
+pub mod contract_constraints;
 
-pub mod contract_recovery;
 #[cfg(test)]
-mod issue_958_test;
+mod issue_949_test;
 
-pub mod contract_checkpoint;
 #[cfg(test)]
-mod issue_959_test;
+mod issue_950_test;
 
-pub mod replay_protection;
 #[cfg(test)]
-mod issue_960_test;
+mod issue_951_test;
+
+#[cfg(test)]
+mod issue_952_test;
