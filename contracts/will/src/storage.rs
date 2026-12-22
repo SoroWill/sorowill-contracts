@@ -114,6 +114,10 @@ pub(crate) enum DataKey {
     /// When unset, falls back to `will.grace_period_days`.
     GuardianVoteExpiryDays(u64),
     GuardianCooldownDays(u64),
+    /// Monotonically increasing counter used to allocate pool ids (#966).
+    NextPoolId,
+    /// Full state of a resource pool, keyed by its id (#966).
+    Pool(u64),
 }
 
 /// The data stored for each guardian vote: the Unix timestamp when the vote
@@ -143,6 +147,18 @@ pub fn next_will_id(env: &Env) -> u64 {
     // only extended by whatever the platform applies automatically (if
     // anything), whereas every other storage entry in this codebase bumps its
     // own TTL. This call brings instance storage in line with that policy.
+    env.storage()
+        .instance()
+        .extend_ttl(LIFETIME_THRESHOLD, BUMP_AMOUNT);
+    next
+}
+
+/// Allocates and returns the next available pool id, starting at `1` (#966).
+pub fn next_pool_id(env: &Env) -> u64 {
+    let key = DataKey::NextPoolId;
+    let current: u64 = env.storage().instance().get(&key).unwrap_or(0);
+    let next = current + 1;
+    env.storage().instance().set(&key, &next);
     env.storage()
         .instance()
         .extend_ttl(LIFETIME_THRESHOLD, BUMP_AMOUNT);

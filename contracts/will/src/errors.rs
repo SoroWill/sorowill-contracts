@@ -497,6 +497,14 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
+    /// No pool exists for the given identifier (#966).
+    PoolNotFound = 77,
+    /// A pool was created with an empty member list, or with a member list
+    /// larger than `MAX_POOL_MEMBERS` (#966).
+    InvalidPoolMembers = 78,
+    /// A pool allocation or rebalance would assign more than the pool's total
+    /// capacity, or a member weight of zero was supplied (#966).
+    InvalidPoolAllocation = 79,
 }
 
 impl WillError {
@@ -580,7 +588,10 @@ impl WillError {
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
-            | Self::GuardianWeightOverflow => ErrorCategory::User,
+            | Self::GuardianWeightOverflow
+            | Self::PoolNotFound
+            | Self::InvalidPoolMembers
+            | Self::InvalidPoolAllocation => ErrorCategory::User,
         }
     }
 
