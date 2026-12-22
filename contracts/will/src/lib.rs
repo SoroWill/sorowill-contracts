@@ -78,6 +78,7 @@
 
 mod access;
 mod action_log;
+mod priority_queue;
 mod failover;
 mod schema_validation;
 mod serialization;
