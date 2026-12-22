@@ -7352,3 +7352,20 @@ mod issue_844_test;
 mod issue_846_test;
 
 mod will_hardening;
+
+pub mod contract_transformation;
+pub mod contract_normalization;
+pub mod contract_validation_rules;
+pub mod contract_constraints;
+
+#[cfg(test)]
+mod issue_949_test;
+
+#[cfg(test)]
+mod issue_950_test;
+
+#[cfg(test)]
+mod issue_951_test;
+
+#[cfg(test)]
+mod issue_952_test;
