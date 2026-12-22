@@ -497,6 +497,32 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
+    /// The will changed since the caller read it: the supplied state nonce
+    /// is stale (#868). **Recovery:** re-read the will and resubmit.
+    StaleWillState = 94,
+    /// The same actor touched this will both before and after another actor
+    /// in one ledger, the sandwich pattern (#868).
+    SandwichDetected = 95,
+    /// The executed amount is worse than the caller's slippage bound (#868).
+    SlippageExceeded = 96,
+    /// A deposit and a withdrawal by the same address in one ledger, or a
+    /// withdrawal larger than allowed, the flash-loan pattern (#869).
+    FlashLoanBlocked = 97,
+    /// No recovery key is registered for this will (#875).
+    RecoveryKeyNotSet = 98,
+    /// The revealed recovery secret does not match the stored commitment (#875).
+    InvalidRecoveryKey = 99,
+    /// A recovery was started but its delay has not passed (#875).
+    RecoveryNotReady = 100,
+    /// The multisig threshold is zero, above the signer count, or the signer
+    /// list has duplicates or is too long (#876).
+    InvalidMultisigConfig = 101,
+    /// The caller is not a signer of this multisig (#876).
+    NotMultisigSigner = 102,
+    /// The multisig operation does not exist or was already executed (#876).
+    MultisigOpNotFound = 103,
+    /// Not enough signer approvals to execute (#876).
+    MultisigQuorumNotMet = 104,
 }
 
 impl WillError {
@@ -580,6 +606,17 @@ impl WillError {
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
+            | Self::StaleWillState
+            | Self::SandwichDetected
+            | Self::SlippageExceeded
+            | Self::FlashLoanBlocked
+            | Self::RecoveryKeyNotSet
+            | Self::InvalidRecoveryKey
+            | Self::RecoveryNotReady
+            | Self::InvalidMultisigConfig
+            | Self::NotMultisigSigner
+            | Self::MultisigOpNotFound
+            | Self::MultisigQuorumNotMet
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }

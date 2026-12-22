@@ -95,6 +95,13 @@ mod migration_tool;
 mod contract_encryption;
 mod contract_compression;
 mod contract_snapshot;
+// Sandwich protection, flash-loan guard, recovery key, multisig (#868, #869, #875, #876).
+pub mod flash_loan_guard;
+pub mod multisig;
+pub mod recovery_key;
+pub mod sandwich_guard;
+#[cfg(test)]
+mod n868_876_test;
 mod perf;
 mod will_access;
 mod will_audit;
