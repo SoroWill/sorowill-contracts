@@ -78,6 +78,9 @@
 
 mod access;
 mod action_log;
+mod failover;
+mod schema_validation;
+mod serialization;
 mod batch_check_in_limit;
 mod errors;
 mod events;
@@ -88,6 +91,10 @@ mod will_state_machine;
 mod will_validation;
 mod will_version_info;
 mod migration;
+mod migration_tool;
+mod contract_encryption;
+mod contract_compression;
+mod contract_snapshot;
 mod perf;
 mod will_access;
 mod will_audit;
@@ -545,6 +552,16 @@ mod issue_848_upgradeable_proxy_test;
 /// Acceptance tests for oracle-backed will dispute resolution (#847).
 #[cfg(test)]
 mod issue_847_dispute_oracle_test;
+
+/// Tests for contract failover / standby-sync support (#945).
+#[cfg(test)]
+mod failover_test;
+/// Tests for contract schema validation (#946).
+#[cfg(test)]
+mod schema_validation_test;
+/// Tests for contract serialization/deserialization (#947, #948).
+#[cfg(test)]
+mod serialization_test;
 
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
@@ -7361,3 +7378,20 @@ mod issue_844_test;
 mod issue_846_test;
 
 mod will_hardening;
+
+pub mod contract_transformation;
+pub mod contract_normalization;
+pub mod contract_validation_rules;
+pub mod contract_constraints;
+
+#[cfg(test)]
+mod issue_949_test;
+
+#[cfg(test)]
+mod issue_950_test;
+
+#[cfg(test)]
+mod issue_951_test;
+
+#[cfg(test)]
+mod issue_952_test;

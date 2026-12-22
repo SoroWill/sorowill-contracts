@@ -485,18 +485,18 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
-    /// A consistency check found the will's stored state violates an
-    /// invariant that normal writes always maintain (#953).
-    ConsistencyViolation = 73,
-    /// An integrity checksum did not match the will's stored data,
-    /// indicating corruption (#954).
-    IntegrityCheckFailed = 74,
-    /// An atomic operation was rolled back because one of its steps failed
-    /// (#955).
-    AtomicOperationFailed = 75,
-    /// No durable snapshot exists for the requested will, so recovery after
-    /// a failure cannot proceed (#956).
-    NoDurableSnapshot = 76,
+    /// Decryption failed: the ciphertext's embedded key-id/checksum does not
+    /// match the provided key, or the ciphertext is malformed (#923).
+    DecryptionFailed = 73,
+    /// Decompression failed: the compressed buffer's header or encoded run
+    /// stream is malformed or inconsistent (#924).
+    DecompressionFailed = 74,
+    /// A migration tool operation was asked to run on an unsupported or
+    /// out-of-range target schema version (#925).
+    InvalidMigrationTarget = 75,
+    /// A snapshot could not be restored because it fails its own consistency
+    /// check (e.g. a tampered or truncated checksum) (#926).
+    InvalidSnapshot = 76,
 }
 
 impl WillError {
@@ -512,6 +512,9 @@ impl WillError {
             | Self::InvalidTimestamp
             | Self::TokenTransferFailed
             | Self::ReleaseInProgress
+            | Self::DecryptionFailed
+            | Self::DecompressionFailed
+            | Self::InvalidSnapshot
             | Self::DivisionByZero => ErrorCategory::System,
 
             Self::WillNotFound
@@ -576,10 +579,7 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
-            | Self::ConsistencyViolation
-            | Self::IntegrityCheckFailed
-            | Self::AtomicOperationFailed
-            | Self::NoDurableSnapshot
+            | Self::InvalidMigrationTarget
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }
