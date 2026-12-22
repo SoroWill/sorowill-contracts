@@ -485,22 +485,18 @@ pub enum WillError {
     AddressBlacklisted = 71,
     /// The whitelist is enabled and the address is not on it (#879).
     AddressNotWhitelisted = 72,
-    /// The requested diff/branch/tag/merge target does not exist.
-    ///
-    /// **Cause:** an unknown version, branch name, or tag name was referenced.
-    /// **Recovery:** check `contract_diff`/`contract_branch`/`contract_tags`
-    /// listings before retrying.
-    /// **Example:** diffing against a branch that was never created.
-    VersionNotFound = 73,
-    /// A branch, tag, or merge operation conflicted with existing state.
-    ///
-    /// **Cause:** creating a branch/tag name that already exists, or merging
-    /// two versions whose changes cannot be reconciled automatically.
-    /// **Recovery:** choose a different name, or resolve the conflicting
-    /// fields manually before retrying the merge.
-    /// **Example:** merging two branches that both changed the same field to
-    /// different values.
-    VersionConflict = 74,
+    /// Decryption failed: the ciphertext's embedded key-id/checksum does not
+    /// match the provided key, or the ciphertext is malformed (#923).
+    DecryptionFailed = 73,
+    /// Decompression failed: the compressed buffer's header or encoded run
+    /// stream is malformed or inconsistent (#924).
+    DecompressionFailed = 74,
+    /// A migration tool operation was asked to run on an unsupported or
+    /// out-of-range target schema version (#925).
+    InvalidMigrationTarget = 75,
+    /// A snapshot could not be restored because it fails its own consistency
+    /// check (e.g. a tampered or truncated checksum) (#926).
+    InvalidSnapshot = 76,
 }
 
 impl WillError {
@@ -516,6 +512,9 @@ impl WillError {
             | Self::InvalidTimestamp
             | Self::TokenTransferFailed
             | Self::ReleaseInProgress
+            | Self::DecryptionFailed
+            | Self::DecompressionFailed
+            | Self::InvalidSnapshot
             | Self::DivisionByZero => ErrorCategory::System,
 
             Self::WillNotFound
@@ -580,9 +579,8 @@ impl WillError {
             | Self::NotAdmin
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
-            | Self::GuardianWeightOverflow
-            | Self::VersionNotFound
-            | Self::VersionConflict => ErrorCategory::User,
+            | Self::InvalidMigrationTarget
+            | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }
 
