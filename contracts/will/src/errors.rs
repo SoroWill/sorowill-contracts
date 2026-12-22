@@ -497,6 +497,32 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
+    /// The caller exceeded the per-address action budget for the current
+    /// window (#865). **Recovery:** retry after the window resets.
+    RateLimited = 83,
+    /// The action requires a verified identity and the caller has none, or
+    /// its verification expired (#865).
+    IdentityNotVerified = 84,
+    /// The deposit is below the anti-spam minimum (#865).
+    DepositTooSmall = 85,
+    /// The executed amount is worse than the caller's slippage bound (#866).
+    SlippageExceeded = 86,
+    /// The caller-supplied deadline has passed (#866).
+    TxExpired = 87,
+    /// Another actor touched the same will earlier in this ledger and the
+    /// call opted into same-ledger protection (#866).
+    MevSuspected = 88,
+    /// No commitment exists for this committer and id (#867).
+    CommitmentNotFound = 89,
+    /// The reveal came before the commitment's minimum delay (#867).
+    RevealTooEarly = 90,
+    /// The revealed payload and salt do not hash to the commitment (#867).
+    CommitmentMismatch = 91,
+    /// The commitment's reveal window has closed (#867).
+    CommitmentExpired = 92,
+    /// The contract is past its announced sunset date (#874).
+    /// **Recovery:** use the replacement contract named in the notice.
+    ContractSunset = 93,
 }
 
 impl WillError {
@@ -580,6 +606,17 @@ impl WillError {
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
+            | Self::RateLimited
+            | Self::IdentityNotVerified
+            | Self::DepositTooSmall
+            | Self::SlippageExceeded
+            | Self::TxExpired
+            | Self::MevSuspected
+            | Self::CommitmentNotFound
+            | Self::RevealTooEarly
+            | Self::CommitmentMismatch
+            | Self::CommitmentExpired
+            | Self::ContractSunset
             | Self::GuardianWeightOverflow => ErrorCategory::User,
         }
     }

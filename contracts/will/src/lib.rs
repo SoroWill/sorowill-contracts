@@ -95,6 +95,19 @@ mod migration_tool;
 mod contract_encryption;
 mod contract_compression;
 mod contract_snapshot;
+// Sybil resistance, MEV and front-running protection, deprecation path (#865, #866, #867, #874).
+pub mod commit_reveal;
+pub mod deprecation;
+pub mod mev_guard;
+pub mod sybil_guard;
+#[cfg(test)]
+mod commit_reveal_test;
+#[cfg(test)]
+mod deprecation_test;
+#[cfg(test)]
+mod mev_guard_test;
+#[cfg(test)]
+mod sybil_guard_test;
 mod perf;
 mod will_access;
 mod will_audit;
