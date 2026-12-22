@@ -103,6 +103,47 @@ impl CacheStats {
 enum CacheKey {
     Entry(u64),
     Stats,
+    Policy,
+    Index,
+}
+
+/// Returns the active cache policy, defaulting to [`CachePolicy::DEFAULT`].
+pub fn policy(env: &Env) -> CachePolicy {
+    env.storage()
+        .persistent()
+        .get(&CacheKey::Policy)
+        .unwrap_or(CachePolicy::DEFAULT)
+}
+
+/// Overrides the cache policy (issue #968).
+///
+/// `ttl_ledgers == 0` or `enabled == false` disables memoization entirely:
+/// [`load_will`] then always reads through to persistent storage. Changing the
+/// policy drops every cached entry so entries stamped under the previous TTL
+/// can never be served under the new one.
+pub fn set_policy(env: &Env, policy: &CachePolicy) {
+    env.storage().persistent().set(&CacheKey::Policy, policy);
+    env.storage()
+        .persistent()
+        .extend_ttl(&CacheKey::Policy, 100, 100_000);
+    clear(env);
+}
+
+/// Drops every cached entry, leaving the counters untouched.
+///
+/// Used when the policy changes: entries stamped under the old TTL must not
+/// survive into the new one.
+pub fn clear(env: &Env) {
+    let mut ids: soroban_sdk::Vec<u64> = env
+        .storage()
+        .persistent()
+        .get(&CacheKey::Index)
+        .unwrap_or_else(|| soroban_sdk::Vec::new(env));
+    for id in ids.iter() {
+        env.storage().persistent().remove(&CacheKey::Entry(id));
+    }
+    ids = soroban_sdk::Vec::new(env);
+    env.storage().persistent().set(&CacheKey::Index, &ids);
 }
 
 fn read_stats(env: &Env) -> CacheStats {
@@ -156,21 +197,27 @@ pub fn purge(env: &Env, will_id: u64) {
 pub fn load_will(env: &Env, will_id: u64) -> Result<Will, WillError> {
     let now = env.ledger().sequence();
     let mut stats = read_stats(env);
+    let configured = policy(env);
 
-    if let Some(entry) = env
-        .storage()
-        .persistent()
-        .get::<_, CacheEntry>(&CacheKey::Entry(will_id))
-    {
-        let policy = CachePolicy::for_status(&entry.will.status);
-        if policy.is_fresh(entry.stamped_at, now) {
-            stats.hits = stats.hits.saturating_add(1);
-            write_stats(env, &stats);
-            return Ok(entry.will);
-        }
-        env.storage()
+    if configured.enabled {
+        if let Some(entry) = env
+            .storage()
             .persistent()
-            .remove(&CacheKey::Entry(will_id));
+            .get::<_, CacheEntry>(&CacheKey::Entry(will_id))
+        {
+            let policy = CachePolicy::for_status(&entry.will.status);
+            if policy.enabled
+                && configured.is_fresh(entry.stamped_at, now)
+                && policy.is_fresh(entry.stamped_at, now)
+            {
+                stats.hits = stats.hits.saturating_add(1);
+                write_stats(env, &stats);
+                return Ok(entry.will);
+            }
+            env.storage()
+                .persistent()
+                .remove(&CacheKey::Entry(will_id));
+        }
     }
 
     stats.misses = stats.misses.saturating_add(1);
@@ -178,7 +225,7 @@ pub fn load_will(env: &Env, will_id: u64) -> Result<Will, WillError> {
 
     let will = storage::load_will(env, will_id)?;
     let policy = CachePolicy::for_status(&will.status);
-    if policy.enabled {
+    if configured.enabled && policy.enabled {
         env.storage().persistent().set(
             &CacheKey::Entry(will_id),
             &CacheEntry {
@@ -186,6 +233,15 @@ pub fn load_will(env: &Env, will_id: u64) -> Result<Will, WillError> {
                 stamped_at: now,
             },
         );
+        let mut ids: soroban_sdk::Vec<u64> = env
+            .storage()
+            .persistent()
+            .get(&CacheKey::Index)
+            .unwrap_or_else(|| soroban_sdk::Vec::new(env));
+        if !ids.contains(will_id) {
+            ids.push_back(will_id);
+            env.storage().persistent().set(&CacheKey::Index, &ids);
+        }
     }
     Ok(will)
 }
