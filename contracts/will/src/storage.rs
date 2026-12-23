@@ -149,6 +149,23 @@ pub fn next_will_id(env: &Env) -> u64 {
     next
 }
 
+/// Returns the number of will ids allocated so far — the current value of the
+/// `NextWillId` counter — *without* allocating a new one.
+///
+/// Ids `1..=allocated_will_ids(env)` are therefore the ids that have ever
+/// been handed out. Some of them may no longer resolve to a stored will
+/// (archived or never-committed ids), so callers scanning the id space must
+/// treat a `load_will` failure as "skip", not as an error. Read-only query
+/// helpers (`contract_indexing`, `contract_search`) use this to enumerate
+/// candidate wills without mutating the counter the way
+/// [`next_will_id`] does (#969, #970).
+pub fn allocated_will_ids(env: &Env) -> u64 {
+    env.storage()
+        .instance()
+        .get(&DataKey::NextWillId)
+        .unwrap_or(0)
+}
+
 /// Loads the current protocol statistics from instance storage.
 pub fn get_protocol_stats(env: &Env) -> ProtocolStats {
     let key = DataKey::ProtocolStats;
