@@ -497,6 +497,14 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
+    /// The owner has reached the configured per-owner will quota (#963).
+    ///
+    /// **Cause:** `create_will` was called by an owner whose usage already
+    /// equals the configured quota.
+    /// **Recovery:** wait for an existing will to settle, or ask the admin to
+    /// raise the quota.
+    /// **Example:** creating a will when the quota is 1 and one already exists.
+    QuotaExceeded = 77,
 }
 
 impl WillError {
@@ -580,7 +588,8 @@ impl WillError {
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
-            | Self::GuardianWeightOverflow => ErrorCategory::User,
+            | Self::GuardianWeightOverflow
+            | Self::QuotaExceeded => ErrorCategory::User,
         }
     }
 

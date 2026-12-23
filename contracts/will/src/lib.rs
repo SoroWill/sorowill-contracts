@@ -78,6 +78,7 @@
 
 mod access;
 mod action_log;
+mod quota;
 mod failover;
 mod schema_validation;
 mod serialization;
@@ -993,6 +994,10 @@ impl WillContract {
         // this cheap in-contract check, not after the token transfer below
         // has already succeeded (#260).
         storage::assert_index_capacity(&env, &owner, &beneficiaries);
+
+        // Per-owner quota (#963): checked before any transfer so a rejected
+        // create never locks funds.
+        quota::enforce(&env, &owner);
 
         // Validate amounts and build the balances map.
         let mut balances: Map<Address, i128> = Map::new(&env);
