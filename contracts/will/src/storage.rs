@@ -114,10 +114,10 @@ pub(crate) enum DataKey {
     /// When unset, falls back to `will.grace_period_days`.
     GuardianVoteExpiryDays(u64),
     GuardianCooldownDays(u64),
-    /// A pending time-locked operation, keyed by its id (#961).
-    Timelock(u64),
-    /// Monotonically increasing counter used to allocate time-lock ids.
-    NextTimelockId,
+    /// Monotonically increasing counter used to allocate pool ids (#966).
+    NextPoolId,
+    /// Full state of a resource pool, keyed by its id (#966).
+    Pool(u64),
 }
 
 /// The data stored for each guardian vote: the Unix timestamp when the vote
@@ -147,6 +147,18 @@ pub fn next_will_id(env: &Env) -> u64 {
     // only extended by whatever the platform applies automatically (if
     // anything), whereas every other storage entry in this codebase bumps its
     // own TTL. This call brings instance storage in line with that policy.
+    env.storage()
+        .instance()
+        .extend_ttl(LIFETIME_THRESHOLD, BUMP_AMOUNT);
+    next
+}
+
+/// Allocates and returns the next available pool id, starting at `1` (#966).
+pub fn next_pool_id(env: &Env) -> u64 {
+    let key = DataKey::NextPoolId;
+    let current: u64 = env.storage().instance().get(&key).unwrap_or(0);
+    let next = current + 1;
+    env.storage().instance().set(&key, &next);
     env.storage()
         .instance()
         .extend_ttl(LIFETIME_THRESHOLD, BUMP_AMOUNT);
@@ -359,6 +371,9 @@ pub fn save_will_guardians_unchanged(env: &Env, will: &Will) {
 fn write_will(env: &Env, will: &Will) {
     let key = DataKey::Will(will.id);
     env.storage().persistent().set(&key, will);
+    // Any write can change what a cached read would return, so the cache
+    // entry for this will is dropped before the new value becomes visible.
+    crate::contract_cache::invalidate(env, will.id);
     if !matches!(will.status, WillStatus::Released | WillStatus::Cancelled) {
         env.storage()
             .persistent()
@@ -1257,6 +1272,7 @@ pub fn archive_will(env: &Env, will: &Will) {
     // Remove from active storage
     let active_key = DataKey::Will(will.id);
     env.storage().persistent().remove(&active_key);
+    crate::contract_cache::purge(env, will.id);
 
     // Remove from owner index, reusing the shared helper so the TTL is bumped
     // consistently with every other removal path (fixes #332).
