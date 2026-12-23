@@ -78,7 +78,7 @@
 
 mod access;
 mod action_log;
-mod quota;
+mod priority_queue;
 mod failover;
 mod schema_validation;
 mod serialization;
@@ -95,6 +95,7 @@ mod migration;
 mod migration_tool;
 mod contract_encryption;
 mod contract_compression;
+mod contract_cache;
 mod contract_snapshot;
 mod perf;
 mod will_access;
@@ -103,7 +104,9 @@ mod will_expiry;
 mod will_rollback;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
+pub use timelock::{TimelockOperation, TimelockStatus};
 mod release_lock;
+mod timelock;
 mod status_transition;
 mod storage;
 mod types;
@@ -3180,6 +3183,20 @@ impl WillContract {
         storage::get_protocol_stats(&env)
     }
 
+    /// Returns the will-read cache's hit/miss/invalidation counters (#967).
+    ///
+    /// # Returns
+    /// The [`contract_cache::CacheStats`] accumulated so far.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let stats = client.get_cache_stats();
+    /// assert!(stats.hits + stats.misses > 0);
+    /// ```
+    pub fn get_cache_stats(env: Env) -> contract_cache::CacheStats {
+        contract_cache::stats(&env)
+    }
+
     /// Read-only invariant check (#441): recomputes the protocol stats by
     /// walking every will in storage and compares them with the stored,
     /// incrementally maintained counters.
@@ -5945,7 +5962,7 @@ fn assert_owner_can_fund(env: &Env, token: &Address, owner: &Address, amount: i1
 }
 
 fn load_will(env: &Env, will_id: u64) -> Will {
-    match storage::load_will(env, will_id) {
+    match contract_cache::load_will(env, will_id) {
         Ok(will) => will,
         Err(e) => panic_with_error!(env, e),
     }

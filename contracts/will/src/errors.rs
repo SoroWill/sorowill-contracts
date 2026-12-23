@@ -497,14 +497,14 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
-    /// The owner has reached the configured per-owner will quota (#963).
-    ///
-    /// **Cause:** `create_will` was called by an owner whose usage already
-    /// equals the configured quota.
-    /// **Recovery:** wait for an existing will to settle, or ask the admin to
-    /// raise the quota.
-    /// **Example:** creating a will when the quota is 1 and one already exists.
-    QuotaExceeded = 77,
+    /// No pool exists for the given identifier (#966).
+    PoolNotFound = 77,
+    /// A pool was created with an empty member list, or with a member list
+    /// larger than `MAX_POOL_MEMBERS` (#966).
+    InvalidPoolMembers = 78,
+    /// A pool allocation or rebalance would assign more than the pool's total
+    /// capacity, or a member weight of zero was supplied (#966).
+    InvalidPoolAllocation = 79,
 }
 
 impl WillError {
@@ -589,7 +589,9 @@ impl WillError {
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
             | Self::GuardianWeightOverflow
-            | Self::QuotaExceeded => ErrorCategory::User,
+            | Self::PoolNotFound
+            | Self::InvalidPoolMembers
+            | Self::InvalidPoolAllocation => ErrorCategory::User,
         }
     }
 
