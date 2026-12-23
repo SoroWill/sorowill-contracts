@@ -998,6 +998,10 @@ impl WillContract {
         // has already succeeded (#260).
         storage::assert_index_capacity(&env, &owner, &beneficiaries);
 
+        // Per-owner quota (#963): checked before any transfer so a rejected
+        // create never locks funds.
+        quota::enforce(&env, &owner);
+
         // Validate amounts and build the balances map.
         let mut balances: Map<Address, i128> = Map::new(&env);
         for (token_addr, amount) in tokens.iter() {
