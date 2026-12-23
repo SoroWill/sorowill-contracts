@@ -1372,3 +1372,34 @@ pub fn set_guardian_cooldown_days(env: &Env, will_id: u64, days: u64) {
         .persistent()
         .extend_ttl(&key, LIFETIME_THRESHOLD, BUMP_AMOUNT);
 }
+
+/// Allocates and returns the next available time-lock id, starting at `1` (#961).
+pub fn next_timelock_id(env: &Env) -> u64 {
+    let key = DataKey::NextTimelockId;
+    let next: u64 = env.storage().instance().get(&key).unwrap_or(0) + 1;
+    env.storage().instance().set(&key, &next);
+    next
+}
+
+/// Reads a pending time-locked operation by id (#961).
+pub fn get_timelock(env: &Env, timelock_id: u64) -> Option<crate::timelock::TimelockOperation> {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Timelock(timelock_id))
+}
+
+/// Persists a pending time-locked operation (#961).
+pub fn set_timelock(env: &Env, timelock_id: u64, op: &crate::timelock::TimelockOperation) {
+    let key = DataKey::Timelock(timelock_id);
+    env.storage().persistent().set(&key, op);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, LIFETIME_THRESHOLD, BUMP_AMOUNT);
+}
+
+/// Removes a pending time-locked operation once executed or cancelled (#961).
+pub fn remove_timelock(env: &Env, timelock_id: u64) {
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Timelock(timelock_id));
+}
