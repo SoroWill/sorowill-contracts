@@ -75,7 +75,7 @@ impl Snapshot {
 /// XDR encoding is a deterministic function of the value's fields, so two
 /// structurally identical wills always produce the same checksum and any
 /// field-level change produces a different one.
-fn checksum_of(env: &Env, will: &Will) -> BytesN<32> {
+pub(crate) fn checksum_of(env: &Env, will: &Will) -> BytesN<32> {
     let bytes = will.clone().to_xdr(env);
     env.crypto().sha256(&bytes).to_bytes()
 }
