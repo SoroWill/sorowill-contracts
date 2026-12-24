@@ -78,6 +78,7 @@
 
 mod access;
 mod action_log;
+mod priority_queue;
 mod failover;
 mod schema_validation;
 mod serialization;
@@ -94,7 +95,21 @@ mod migration;
 mod migration_tool;
 mod contract_encryption;
 mod contract_compression;
+mod contract_cache;
 mod contract_snapshot;
+// Persistent snapshots, consensus, audit log and version matrix (#863, #864, #872, #873).
+pub mod audit_log;
+pub mod consensus;
+pub mod snapshot_store;
+pub mod version_compat;
+#[cfg(test)]
+mod audit_log_test;
+#[cfg(test)]
+mod consensus_test;
+#[cfg(test)]
+mod snapshot_store_test;
+#[cfg(test)]
+mod version_compat_test;
 mod perf;
 mod will_access;
 mod will_audit;
@@ -102,7 +117,9 @@ mod will_expiry;
 mod will_rollback;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
+pub use timelock::{TimelockOperation, TimelockStatus};
 mod release_lock;
+mod timelock;
 mod status_transition;
 mod storage;
 mod types;
@@ -1015,6 +1032,10 @@ impl WillContract {
         // this cheap in-contract check, not after the token transfer below
         // has already succeeded (#260).
         storage::assert_index_capacity(&env, &owner, &beneficiaries);
+
+        // Per-owner quota (#963): checked before any transfer so a rejected
+        // create never locks funds.
+        quota::enforce(&env, &owner);
 
         // Validate amounts and build the balances map.
         let mut balances: Map<Address, i128> = Map::new(&env);
@@ -3195,6 +3216,20 @@ impl WillContract {
     /// ```
     pub fn get_protocol_stats(env: Env) -> ProtocolStats {
         storage::get_protocol_stats(&env)
+    }
+
+    /// Returns the will-read cache's hit/miss/invalidation counters (#967).
+    ///
+    /// # Returns
+    /// The [`contract_cache::CacheStats`] accumulated so far.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let stats = client.get_cache_stats();
+    /// assert!(stats.hits + stats.misses > 0);
+    /// ```
+    pub fn get_cache_stats(env: Env) -> contract_cache::CacheStats {
+        contract_cache::stats(&env)
     }
 
     /// Read-only invariant check (#441): recomputes the protocol stats by
@@ -5962,7 +5997,7 @@ fn assert_owner_can_fund(env: &Env, token: &Address, owner: &Address, amount: i1
 }
 
 fn load_will(env: &Env, will_id: u64) -> Will {
-    match storage::load_will(env, will_id) {
+    match contract_cache::load_will(env, will_id) {
         Ok(will) => will,
         Err(e) => panic_with_error!(env, e),
     }

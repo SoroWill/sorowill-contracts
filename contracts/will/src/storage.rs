@@ -114,6 +114,10 @@ pub(crate) enum DataKey {
     /// When unset, falls back to `will.grace_period_days`.
     GuardianVoteExpiryDays(u64),
     GuardianCooldownDays(u64),
+    /// Monotonically increasing counter used to allocate pool ids (#966).
+    NextPoolId,
+    /// Full state of a resource pool, keyed by its id (#966).
+    Pool(u64),
 }
 
 /// The data stored for each guardian vote: the Unix timestamp when the vote
@@ -149,21 +153,16 @@ pub fn next_will_id(env: &Env) -> u64 {
     next
 }
 
-/// Returns the number of will ids allocated so far — the current value of the
-/// `NextWillId` counter — *without* allocating a new one.
-///
-/// Ids `1..=allocated_will_ids(env)` are therefore the ids that have ever
-/// been handed out. Some of them may no longer resolve to a stored will
-/// (archived or never-committed ids), so callers scanning the id space must
-/// treat a `load_will` failure as "skip", not as an error. Read-only query
-/// helpers (`contract_indexing`, `contract_search`) use this to enumerate
-/// candidate wills without mutating the counter the way
-/// [`next_will_id`] does (#969, #970).
-pub fn allocated_will_ids(env: &Env) -> u64 {
+/// Allocates and returns the next available pool id, starting at `1` (#966).
+pub fn next_pool_id(env: &Env) -> u64 {
+    let key = DataKey::NextPoolId;
+    let current: u64 = env.storage().instance().get(&key).unwrap_or(0);
+    let next = current + 1;
+    env.storage().instance().set(&key, &next);
     env.storage()
         .instance()
-        .get(&DataKey::NextWillId)
-        .unwrap_or(0)
+        .extend_ttl(LIFETIME_THRESHOLD, BUMP_AMOUNT);
+    next
 }
 
 /// Loads the current protocol statistics from instance storage.
@@ -372,6 +371,9 @@ pub fn save_will_guardians_unchanged(env: &Env, will: &Will) {
 fn write_will(env: &Env, will: &Will) {
     let key = DataKey::Will(will.id);
     env.storage().persistent().set(&key, will);
+    // Any write can change what a cached read would return, so the cache
+    // entry for this will is dropped before the new value becomes visible.
+    crate::contract_cache::invalidate(env, will.id);
     if !matches!(will.status, WillStatus::Released | WillStatus::Cancelled) {
         env.storage()
             .persistent()
@@ -1270,6 +1272,7 @@ pub fn archive_will(env: &Env, will: &Will) {
     // Remove from active storage
     let active_key = DataKey::Will(will.id);
     env.storage().persistent().remove(&active_key);
+    crate::contract_cache::purge(env, will.id);
 
     // Remove from owner index, reusing the shared helper so the TTL is bumped
     // consistently with every other removal path (fixes #332).
@@ -1368,4 +1371,35 @@ pub fn set_guardian_cooldown_days(env: &Env, will_id: u64, days: u64) {
     env.storage()
         .persistent()
         .extend_ttl(&key, LIFETIME_THRESHOLD, BUMP_AMOUNT);
+}
+
+/// Allocates and returns the next available time-lock id, starting at `1` (#961).
+pub fn next_timelock_id(env: &Env) -> u64 {
+    let key = DataKey::NextTimelockId;
+    let next: u64 = env.storage().instance().get(&key).unwrap_or(0) + 1;
+    env.storage().instance().set(&key, &next);
+    next
+}
+
+/// Reads a pending time-locked operation by id (#961).
+pub fn get_timelock(env: &Env, timelock_id: u64) -> Option<crate::timelock::TimelockOperation> {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Timelock(timelock_id))
+}
+
+/// Persists a pending time-locked operation (#961).
+pub fn set_timelock(env: &Env, timelock_id: u64, op: &crate::timelock::TimelockOperation) {
+    let key = DataKey::Timelock(timelock_id);
+    env.storage().persistent().set(&key, op);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, LIFETIME_THRESHOLD, BUMP_AMOUNT);
+}
+
+/// Removes a pending time-locked operation once executed or cancelled (#961).
+pub fn remove_timelock(env: &Env, timelock_id: u64) {
+    env.storage()
+        .persistent()
+        .remove(&DataKey::Timelock(timelock_id));
 }

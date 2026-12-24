@@ -497,45 +497,14 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
-    /// A recovery or verification step needed a durable snapshot that was
-    /// never taken, so there is nothing to restore from or compare against.
-    ///
-    /// **Cause:** `contract_durability::read_snapshot` /
-    /// `recover_from_snapshot`, or `contract_integrity::verify_integrity`,
-    /// was called before `persist_snapshot` / `record_checksum` ever ran for
-    /// this will (#954, #956).
-    /// **Recovery:** take the snapshot/checksum first, then retry the read.
-    /// **Example:** calling `recover_from_snapshot` on a will whose owner
-    /// never snapshotted it.
-    NoDurableSnapshot = 77,
-    /// An integrity check found that a will's stored bytes no longer match
-    /// its previously recorded checksum (#954).
-    ///
-    /// **Cause:** `contract_integrity::assert_integrity` compared the will's
-    /// current XDR encoding against the recorded checksum and they differ.
-    /// **Recovery:** treat the will's state as suspect; inspect it directly,
-    /// then re-record the checksum only once the change is understood.
-    /// **Example:** asserting integrity after an out-of-band state edit.
-    IntegrityCheckFailed = 78,
-    /// A batched sequence of will mutations rolled back because one of its
-    /// steps failed; the original error is deliberately swallowed for
-    /// callers that only need to know the batch did not commit (#955).
-    ///
-    /// **Cause:** `contract_atomicity::run_atomic_or_err` hit a failing step.
-    /// **Recovery:** re-run the steps individually to surface which one
-    /// failed, or fix its inputs and retry the batch.
-    /// **Example:** an atomic update whose second step returns
-    /// `WillNotActive`.
-    AtomicOperationFailed = 79,
-    /// A deposit would push a token's total locked supply past the
-    /// administrator-configured supply cap (#849).
-    ///
-    /// **Cause:** the will's lock amount exceeds the remaining headroom
-    /// under the current cap.
-    /// **Recovery:** lower the amount, or have the admin raise the cap
-    /// first.
-    /// **Example:** locking 500_001 units under a 500_000 cap.
-    SupplyCapExceeded = 80,
+    /// No pool exists for the given identifier (#966).
+    PoolNotFound = 77,
+    /// A pool was created with an empty member list, or with a member list
+    /// larger than `MAX_POOL_MEMBERS` (#966).
+    InvalidPoolMembers = 78,
+    /// A pool allocation or rebalance would assign more than the pool's total
+    /// capacity, or a member weight of zero was supplied (#966).
+    InvalidPoolAllocation = 79,
 }
 
 impl WillError {
@@ -623,7 +592,9 @@ impl WillError {
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
             | Self::GuardianWeightOverflow
-            | Self::SupplyCapExceeded => ErrorCategory::User,
+            | Self::PoolNotFound
+            | Self::InvalidPoolMembers
+            | Self::InvalidPoolAllocation => ErrorCategory::User,
         }
     }
 
