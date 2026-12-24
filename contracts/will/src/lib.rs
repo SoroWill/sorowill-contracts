@@ -78,6 +78,7 @@
 
 mod access;
 mod action_log;
+mod priority_queue;
 mod failover;
 mod schema_validation;
 mod serialization;
@@ -94,7 +95,21 @@ mod migration;
 mod migration_tool;
 mod contract_encryption;
 mod contract_compression;
+mod contract_cache;
 mod contract_snapshot;
+// Persistent snapshots, consensus, audit log and version matrix (#863, #864, #872, #873).
+pub mod audit_log;
+pub mod consensus;
+pub mod snapshot_store;
+pub mod version_compat;
+#[cfg(test)]
+mod audit_log_test;
+#[cfg(test)]
+mod consensus_test;
+#[cfg(test)]
+mod snapshot_store_test;
+#[cfg(test)]
+mod version_compat_test;
 mod perf;
 mod will_access;
 mod will_audit;
@@ -102,7 +117,9 @@ mod will_expiry;
 mod will_rollback;
 mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
+pub use timelock::{TimelockOperation, TimelockStatus};
 mod release_lock;
+mod timelock;
 mod status_transition;
 mod storage;
 mod types;
@@ -111,6 +128,16 @@ mod contract_consistency;
 mod contract_integrity;
 mod contract_atomicity;
 mod contract_durability;
+/// Secondary token/status indexes over stored wills, with build, verify and
+/// rebuild maintenance plus bounded index-backed lookups (#969).
+pub mod contract_indexing;
+/// Multi-criterion will search with ranked results (#970).
+pub mod contract_search;
+/// Multi-field, per-field reversible sorting of will listings (#971).
+pub mod contract_sorting;
+/// Compound filtering of will listings: dimensional criteria plus numeric
+/// predicates under an AND/OR combinator (#972).
+pub mod contract_filtering;
 #[cfg(test)]
 mod issue_953_consistency_test;
 #[cfg(test)]
@@ -119,6 +146,18 @@ mod issue_954_integrity_test;
 mod issue_955_atomicity_test;
 #[cfg(test)]
 mod issue_956_durability_test;
+/// Acceptance tests for the secondary indexes (#969).
+#[cfg(test)]
+mod issue_969_indexing_test;
+/// Acceptance tests for the ranked search API (#970).
+#[cfg(test)]
+mod issue_970_search_test;
+/// Acceptance tests for multi-field sorting (#971).
+#[cfg(test)]
+mod issue_971_sorting_test;
+/// Acceptance tests for compound filtering (#972).
+#[cfg(test)]
+mod issue_972_filtering_test;
 
 mod batch_atomicity;
 /// Reusable harness that drives entry points with arbitrary input and asserts
@@ -993,6 +1032,10 @@ impl WillContract {
         // this cheap in-contract check, not after the token transfer below
         // has already succeeded (#260).
         storage::assert_index_capacity(&env, &owner, &beneficiaries);
+
+        // Per-owner quota (#963): checked before any transfer so a rejected
+        // create never locks funds.
+        quota::enforce(&env, &owner);
 
         // Validate amounts and build the balances map.
         let mut balances: Map<Address, i128> = Map::new(&env);
@@ -3173,6 +3216,20 @@ impl WillContract {
     /// ```
     pub fn get_protocol_stats(env: Env) -> ProtocolStats {
         storage::get_protocol_stats(&env)
+    }
+
+    /// Returns the will-read cache's hit/miss/invalidation counters (#967).
+    ///
+    /// # Returns
+    /// The [`contract_cache::CacheStats`] accumulated so far.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let stats = client.get_cache_stats();
+    /// assert!(stats.hits + stats.misses > 0);
+    /// ```
+    pub fn get_cache_stats(env: Env) -> contract_cache::CacheStats {
+        contract_cache::stats(&env)
     }
 
     /// Read-only invariant check (#441): recomputes the protocol stats by
@@ -5940,7 +5997,7 @@ fn assert_owner_can_fund(env: &Env, token: &Address, owner: &Address, amount: i1
 }
 
 fn load_will(env: &Env, will_id: u64) -> Will {
-    match storage::load_will(env, will_id) {
+    match contract_cache::load_will(env, will_id) {
         Ok(will) => will,
         Err(e) => panic_with_error!(env, e),
     }
@@ -7396,4 +7453,4 @@ mod issue_951_test;
 #[cfg(test)]
 mod issue_952_test;
 
-pub mod contract_windowing;
+pub mod contract_pagination;
