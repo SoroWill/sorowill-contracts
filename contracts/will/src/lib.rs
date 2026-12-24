@@ -128,6 +128,16 @@ mod contract_consistency;
 mod contract_integrity;
 mod contract_atomicity;
 mod contract_durability;
+/// Secondary token/status indexes over stored wills, with build, verify and
+/// rebuild maintenance plus bounded index-backed lookups (#969).
+pub mod contract_indexing;
+/// Multi-criterion will search with ranked results (#970).
+pub mod contract_search;
+/// Multi-field, per-field reversible sorting of will listings (#971).
+pub mod contract_sorting;
+/// Compound filtering of will listings: dimensional criteria plus numeric
+/// predicates under an AND/OR combinator (#972).
+pub mod contract_filtering;
 #[cfg(test)]
 mod issue_953_consistency_test;
 #[cfg(test)]
@@ -136,6 +146,18 @@ mod issue_954_integrity_test;
 mod issue_955_atomicity_test;
 #[cfg(test)]
 mod issue_956_durability_test;
+/// Acceptance tests for the secondary indexes (#969).
+#[cfg(test)]
+mod issue_969_indexing_test;
+/// Acceptance tests for the ranked search API (#970).
+#[cfg(test)]
+mod issue_970_search_test;
+/// Acceptance tests for multi-field sorting (#971).
+#[cfg(test)]
+mod issue_971_sorting_test;
+/// Acceptance tests for compound filtering (#972).
+#[cfg(test)]
+mod issue_972_filtering_test;
 
 mod batch_atomicity;
 /// Reusable harness that drives entry points with arbitrary input and asserts

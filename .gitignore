@@ -41,3 +41,9 @@ yarn-error.log*
 
 # Local-only notes, never pushed
 issue.md
+
+# Local PR write-ups drafted while working a wave, never pushed
+**/PR_DESCRIPTION*.md
+
+# Local Kiro workspace configuration/state, never pushed
+.kiro/

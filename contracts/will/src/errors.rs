@@ -523,6 +523,9 @@ impl WillError {
             | Self::DecryptionFailed
             | Self::DecompressionFailed
             | Self::InvalidSnapshot
+            | Self::NoDurableSnapshot
+            | Self::IntegrityCheckFailed
+            | Self::AtomicOperationFailed
             | Self::DivisionByZero => ErrorCategory::System,
 
             Self::WillNotFound
