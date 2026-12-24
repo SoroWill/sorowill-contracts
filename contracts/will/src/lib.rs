@@ -97,6 +97,19 @@ mod contract_encryption;
 mod contract_compression;
 mod contract_cache;
 mod contract_snapshot;
+// Persistent snapshots, consensus, audit log and version matrix (#863, #864, #872, #873).
+pub mod audit_log;
+pub mod consensus;
+pub mod snapshot_store;
+pub mod version_compat;
+#[cfg(test)]
+mod audit_log_test;
+#[cfg(test)]
+mod consensus_test;
+#[cfg(test)]
+mod snapshot_store_test;
+#[cfg(test)]
+mod version_compat_test;
 mod perf;
 mod will_access;
 mod will_audit;
