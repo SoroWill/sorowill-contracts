@@ -7452,3 +7452,5 @@ mod issue_951_test;
 
 #[cfg(test)]
 mod issue_952_test;
+
+pub mod contract_pagination;
