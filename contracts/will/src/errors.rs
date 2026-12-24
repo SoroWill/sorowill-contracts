@@ -497,23 +497,14 @@ pub enum WillError {
     /// A snapshot could not be restored because it fails its own consistency
     /// check (e.g. a tampered or truncated checksum) (#926).
     InvalidSnapshot = 76,
-    /// A client or stored version is outside the compatibility matrix (#873).
-    ///
-    /// **Recovery:** upgrade the client SDK (or migrate the stored will) to a
-    /// version the matrix lists as compatible with this contract.
-    IncompatibleVersion = 77,
-    /// No stored snapshot has the requested id for this will (#863).
-    ///
-    /// **Recovery:** call `snapshot_store::list` for the ids still retained.
-    SnapshotNotFound = 78,
-    /// No consensus proposal has the requested id for this will (#864).
-    ProposalNotFound = 79,
-    /// The caller is not in the proposal's voter set (#864).
-    NotAVoter = 80,
-    /// The proposal has already passed, been rejected or expired (#864).
-    ProposalClosed = 81,
-    /// A proposal's quorum is zero or larger than its voter set (#864).
-    InvalidQuorum = 82,
+    /// No pool exists for the given identifier (#966).
+    PoolNotFound = 77,
+    /// A pool was created with an empty member list, or with a member list
+    /// larger than `MAX_POOL_MEMBERS` (#966).
+    InvalidPoolMembers = 78,
+    /// A pool allocation or rebalance would assign more than the pool's total
+    /// capacity, or a member weight of zero was supplied (#966).
+    InvalidPoolAllocation = 79,
 }
 
 impl WillError {
@@ -597,13 +588,10 @@ impl WillError {
             | Self::AddressBlacklisted
             | Self::AddressNotWhitelisted
             | Self::InvalidMigrationTarget
-            | Self::IncompatibleVersion
-            | Self::SnapshotNotFound
-            | Self::ProposalNotFound
-            | Self::NotAVoter
-            | Self::ProposalClosed
-            | Self::InvalidQuorum
-            | Self::GuardianWeightOverflow => ErrorCategory::User,
+            | Self::GuardianWeightOverflow
+            | Self::PoolNotFound
+            | Self::InvalidPoolMembers
+            | Self::InvalidPoolAllocation => ErrorCategory::User,
         }
     }
 
