@@ -83,6 +83,9 @@ fn repair_fixes_the_balance_mirror() {
         assert!(remaining.is_empty());
 
         let fixed = storage::load_will(&env, will_id).unwrap();
-        assert_eq!(fixed.balance, fixed.balances.get(fixed.token.clone()).unwrap());
+        assert_eq!(
+            fixed.balance,
+            fixed.balances.get(fixed.token.clone()).unwrap()
+        );
     });
 }

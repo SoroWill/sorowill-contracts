@@ -36,7 +36,9 @@ fn load_tags(env: &Env, will_id: u64) -> Map<String, Tag> {
 }
 
 fn save_tags(env: &Env, will_id: u64, tags: &Map<String, Tag>) {
-    env.storage().persistent().set(&DataKey::Tags(will_id), tags);
+    env.storage()
+        .persistent()
+        .set(&DataKey::Tags(will_id), tags);
 }
 
 /// Creates a tag named `name` for `will_id`, pointing at `version`/`snapshot`.

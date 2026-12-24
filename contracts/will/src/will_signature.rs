@@ -12,12 +12,12 @@
 //! consumes it yet, which is deliberate scope-limiting.
 
 use soroban_sdk::{
-    contractimpl, contracttype, panic_with_error, symbol_short, xdr::ToXdr, Address, Bytes,
-    BytesN, Env, Symbol,
+    contractimpl, contracttype, panic_with_error, symbol_short, xdr::ToXdr, Address, Bytes, BytesN,
+    Env, Symbol,
 };
 
 use crate::will_state_machine::MkError;
-use crate::{storage, WillContract, WillContractClient};
+use crate::{storage, WillContract, WillContractArgs, WillContractClient};
 
 /// Storage keys for the signature module.
 #[contracttype]
@@ -73,8 +73,12 @@ impl WillContract {
         if key_of(&env, will_id).is_some() {
             panic_with_error!(&env, MkError::KeyAlreadySet);
         }
-        env.storage().persistent().set(&MkKey::SigKey(will_id), &key);
-        env.events().publish((symbol_short!("mk_keyset"), will_id), key);
+        env.storage()
+            .persistent()
+            .set(&MkKey::SigKey(will_id), &key);
+        #[allow(deprecated)] // TODO: migrate to #[contractevent] (#917 follow-up)
+        env.events()
+            .publish((symbol_short!("mk_keyset"), will_id), key);
     }
 
     /// Replaces the approval key. Owner only. The nonce counter is kept, so
@@ -87,6 +91,7 @@ impl WillContract {
         env.storage()
             .persistent()
             .set(&MkKey::SigKey(will_id), &new_key);
+        #[allow(deprecated)] // TODO: migrate to #[contractevent] (#917 follow-up)
         env.events()
             .publish((symbol_short!("mk_keyrot"), will_id), new_key);
     }
@@ -98,7 +103,9 @@ impl WillContract {
             panic_with_error!(&env, MkError::NoSigningKey);
         }
         env.storage().persistent().remove(&MkKey::SigKey(will_id));
-        env.events().publish((symbol_short!("mk_keyrev"), will_id), ());
+        #[allow(deprecated)] // TODO: migrate to #[contractevent] (#917 follow-up)
+        env.events()
+            .publish((symbol_short!("mk_keyrev"), will_id), ());
     }
 
     /// Returns the registered approval key, if any.
@@ -140,6 +147,7 @@ impl WillContract {
         env.storage()
             .persistent()
             .set(&MkKey::SigNonce(will_id), &(nonce + 1));
+        #[allow(deprecated)] // TODO: migrate to #[contractevent] (#917 follow-up)
         env.events()
             .publish((symbol_short!("mk_signed"), will_id), (action, nonce));
     }

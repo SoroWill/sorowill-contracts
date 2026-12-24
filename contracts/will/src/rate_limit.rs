@@ -119,7 +119,9 @@ pub fn enforce(env: &Env, who: &Address) {
 /// Resets the contract-wide counter and, when supplied, the per-address
 /// counter for `who`.
 pub fn reset(env: &Env, who: Option<Address>) {
-    env.storage().instance().remove(&RateLimitKey::ContractCounter);
+    env.storage()
+        .instance()
+        .remove(&RateLimitKey::ContractCounter);
     if let Some(who) = who {
         env.storage()
             .temporary()

@@ -36,7 +36,7 @@ fn expiry_detected_at_deadline_and_alert_emitted() {
     assert!(client.vr_is_expired(&will_id));
     assert_eq!(client.vr_time_to_expiry(&will_id), Some(0));
     assert!(client.vr_check_expiry(&will_id, &owner));
-    assert!(!env.events().all().is_empty());
+    assert!(!env.events().all().events().is_empty());
 }
 
 #[test]
@@ -108,7 +108,9 @@ fn expiry_roles_gate_check_and_set() {
     assert!(client.try_vr_check_expiry(&will_id, &stranger).is_err());
     client.vr_grant_role(&will_id, &keeper, &VrRole::Executor);
     assert!(!client.vr_check_expiry(&will_id, &keeper));
-    assert!(client.try_vr_set_expiry(&will_id, &keeper, &(NOW + 20)).is_err());
+    assert!(client
+        .try_vr_set_expiry(&will_id, &keeper, &(NOW + 20))
+        .is_err());
     assert!(client
         .try_vr_renew_expiry(&will_id, &keeper, &(NOW + 20))
         .is_err());

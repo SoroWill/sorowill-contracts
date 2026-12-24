@@ -14,7 +14,10 @@
 use soroban_sdk::{contractimpl, contracttype, panic_with_error, symbol_short, Address, Env, Vec};
 
 use crate::will_access::{load, require_role, VrError, VrKey};
-use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient, WillStatus};
+use crate::{
+    storage, Allocation, Beneficiary, WillContract, WillContractArgs, WillContractClient,
+    WillStatus,
+};
 
 /// Maximum snapshots retained per will.
 pub const VR_SNAPSHOT_CAP: u32 = 5;
@@ -91,7 +94,9 @@ impl WillContract {
             taken_at: env.ledger().timestamp(),
             beneficiaries: will.beneficiaries.clone(),
         });
-        env.storage().persistent().set(&VrKey::Snaps(will_id), &list);
+        env.storage()
+            .persistent()
+            .set(&VrKey::Snaps(will_id), &list);
         crate::will_audit::record(&env, will_id, &caller, symbol_short!("snapshot"));
     }
 
@@ -124,7 +129,9 @@ impl WillContract {
         }
         will.beneficiaries = snap.beneficiaries;
         storage::save_will(&env, &will);
-        env.storage().persistent().set(&VrKey::Snaps(will_id), &list);
+        env.storage()
+            .persistent()
+            .set(&VrKey::Snaps(will_id), &list);
         env.events()
             .publish((symbol_short!("vr_rollbk"), will_id), snap.taken_at);
         crate::will_audit::record(&env, will_id, &caller, symbol_short!("rollback"));

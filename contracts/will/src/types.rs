@@ -143,6 +143,35 @@ pub enum WillStatus {
     Settled,
 }
 
+/// Wrapper for an optional [`WillStatus`] used in `#[contracttype]` struct
+/// fields. Soroban can't serialize a bare `Option<WillStatus>` as a struct
+/// field (only as a function parameter/return), so this stands in for it
+/// there; use `.into()` to convert either way.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OptionalWillStatus {
+    None,
+    Some(WillStatus),
+}
+
+impl From<Option<WillStatus>> for OptionalWillStatus {
+    fn from(value: Option<WillStatus>) -> Self {
+        match value {
+            Some(s) => OptionalWillStatus::Some(s),
+            None => OptionalWillStatus::None,
+        }
+    }
+}
+
+impl From<OptionalWillStatus> for Option<WillStatus> {
+    fn from(value: OptionalWillStatus) -> Self {
+        match value {
+            OptionalWillStatus::Some(s) => Some(s),
+            OptionalWillStatus::None => None,
+        }
+    }
+}
+
 /// Aggregate protocol statistics that can be queried directly on-chain.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -72,7 +72,11 @@ fn load(env: &Env) -> Vec<QueueEntry> {
 fn save(env: &Env, entries: &Vec<QueueEntry>) {
     let storage = env.storage().persistent();
     storage.set(&Key::Entries, entries);
-    storage.extend_ttl(&Key::Entries, env.storage().max_ttl(), env.storage().max_ttl());
+    storage.extend_ttl(
+        &Key::Entries,
+        env.storage().max_ttl(),
+        env.storage().max_ttl(),
+    );
 }
 
 /// Number of entries currently queued.
@@ -94,7 +98,9 @@ pub fn enqueue(env: &Env, op_id: u64, priority: Priority) -> Result<u64, WillErr
         .get::<_, u64>(&Key::NextSequence)
         .unwrap_or(0)
         + 1;
-    env.storage().persistent().set(&Key::NextSequence, &sequence);
+    env.storage()
+        .persistent()
+        .set(&Key::NextSequence, &sequence);
     entries.push_back(QueueEntry {
         sequence,
         op_id,

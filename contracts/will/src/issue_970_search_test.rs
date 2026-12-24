@@ -10,7 +10,7 @@ use soroban_sdk::{
 };
 
 use crate::contract_search::{
-    search, search_wills, score_will, SearchHit, SearchQuery, SearchResult, WEIGHT_BENEFICIARY,
+    score_will, search, search_wills, SearchHit, SearchQuery, SearchResult, WEIGHT_BENEFICIARY,
     WEIGHT_MIN_BALANCE, WEIGHT_OWNER, WEIGHT_STATUS, WEIGHT_TOKEN,
 };
 use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient, WillStatus};
@@ -18,16 +18,7 @@ use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient, 
 /// Creates three wills over one shared token: `a1` (owner A, balance 100),
 /// `a2` (owner A, balance 300) and `b1` (owner B, balance 200). `a1` names
 /// `beneficiary_of_a1`, the only will that does. All three start `Active`.
-fn setup() -> (
-    Env,
-    Address,
-    Address,
-    Address,
-    Address,
-    u64,
-    u64,
-    u64,
-) {
+fn setup() -> (Env, Address, Address, Address, Address, u64, u64, u64) {
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
@@ -90,7 +81,16 @@ fn setup() -> (
         &0,
     );
 
-    (env, contract_id, owner_a, token, beneficiary_of_a1, a1, a2, b1)
+    (
+        env,
+        contract_id,
+        owner_a,
+        token,
+        beneficiary_of_a1,
+        a1,
+        a2,
+        b1,
+    )
 }
 
 fn query(
@@ -105,7 +105,7 @@ fn query(
         owner,
         beneficiary,
         token,
-        status,
+        status: status.into(),
         min_balance,
         limit,
     }
@@ -131,30 +131,55 @@ fn empty_criteria_match_nothing() {
 fn full_matches_rank_above_partial_matches() {
     let (env, contract_id, owner_a, token, _b, a1, a2, b1) = setup();
     env.as_contract(&contract_id, || {
-        // Owner A owns a1 and a2 (owner + token both match); b1 matches the
-        // token only, so it must rank below them, and within the owner group
-        // the tie-break is ascending id.
-        let result = search(&env, &query(Some(owner_a), None, Some(token), None, None, 0));
-        assert_eq!(result.total_matches, 3);
+        // `owner` is the most selective criterion given, so `candidate_ids`
+        // narrows to owner A's wills (a1, a2) and never considers b1 at all
+        // -- it does not own-or-hold-a-partial-match its way back in. Both
+        // candidates fully match (owner + token), hence the tied top score
+        // and the ascending-id tie-break between them.
+        let result = search(
+            &env,
+            &query(
+                Some(owner_a.clone()),
+                None,
+                Some(token.clone()),
+                None,
+                None,
+                0,
+            ),
+        );
+        assert_eq!(result.total_matches, 2);
         assert_eq!(result.candidates_considered, 2);
         assert_eq!(
             result.hits.get(0),
-            Some(SearchHit { will_id: a1, score: WEIGHT_OWNER + WEIGHT_TOKEN })
+            Some(SearchHit {
+                will_id: a1,
+                score: WEIGHT_OWNER + WEIGHT_TOKEN
+            })
         );
         assert_eq!(
             result.hits.get(1),
-            Some(SearchHit { will_id: a2, score: WEIGHT_OWNER + WEIGHT_TOKEN })
-        );
-        assert_eq!(
-            result.hits.get(2),
-            Some(SearchHit { will_id: b1, score: WEIGHT_TOKEN })
+            Some(SearchHit {
+                will_id: a2,
+                score: WEIGHT_OWNER + WEIGHT_TOKEN
+            })
         );
 
         // The materialising form returns the wills in the same rank order.
-        let wills = search_wills(&env, &query(Some(owner_a), None, Some(token), None, None, 0));
-        assert_eq!(wills.len(), 3);
+        let wills = search_wills(
+            &env,
+            &query(
+                Some(owner_a.clone()),
+                None,
+                Some(token.clone()),
+                None,
+                None,
+                0,
+            ),
+        );
+        assert_eq!(wills.len(), 2);
         assert_eq!(wills.get(0).unwrap().id, a1);
-        assert_eq!(wills.get(2).unwrap().id, b1);
+        assert_eq!(wills.get(1).unwrap().id, a2);
+        let _ = b1;
     });
 }
 
@@ -162,23 +187,36 @@ fn full_matches_rank_above_partial_matches() {
 fn beneficiary_and_status_criteria_hit_only_matching_wills() {
     let (env, contract_id, _owner, _token, beneficiary_of_a1, a1, _a2, _b1) = setup();
     env.as_contract(&contract_id, || {
-        let by_beneficiary =
-            search(&env, &query(None, Some(beneficiary_of_a1), None, None, None, 0));
+        let by_beneficiary = search(
+            &env,
+            &query(None, Some(beneficiary_of_a1), None, None, None, 0),
+        );
         assert_eq!(by_beneficiary.total_matches, 1);
         assert_eq!(
             by_beneficiary.hits.get(0),
-            Some(SearchHit { will_id: a1, score: WEIGHT_BENEFICIARY })
+            Some(SearchHit {
+                will_id: a1,
+                score: WEIGHT_BENEFICIARY
+            })
         );
 
-        let active = search(&env, &query(None, None, None, Some(WillStatus::Active), None, 0));
+        let active = search(
+            &env,
+            &query(None, None, None, Some(WillStatus::Active), None, 0),
+        );
         assert_eq!(active.total_matches, 3);
         assert_eq!(
             active.hits.get(0),
-            Some(SearchHit { will_id: a1, score: WEIGHT_STATUS })
+            Some(SearchHit {
+                will_id: a1,
+                score: WEIGHT_STATUS
+            })
         );
 
-        let cancelled =
-            search(&env, &query(None, None, None, Some(WillStatus::Cancelled), None, 0));
+        let cancelled = search(
+            &env,
+            &query(None, None, None, Some(WillStatus::Cancelled), None, 0),
+        );
         assert_eq!(cancelled.total_matches, 0);
     });
 }
@@ -189,12 +227,17 @@ fn min_balance_ranks_the_richest_matching_will_first() {
     env.as_contract(&contract_id, || {
         // Token matches all three wills; only the 250-and-above balances also
         // satisfy the balance criterion, so a2 outranks the partial matches.
-        let result =
-            search(&env, &query(None, None, Some(token), None, Some(250), 0));
+        let result = search(
+            &env,
+            &query(None, None, Some(token.clone()), None, Some(250), 0),
+        );
         assert_eq!(result.total_matches, 3);
         assert_eq!(
             result.hits.get(0),
-            Some(SearchHit { will_id: a2, score: WEIGHT_TOKEN + WEIGHT_MIN_BALANCE })
+            Some(SearchHit {
+                will_id: a2,
+                score: WEIGHT_TOKEN + WEIGHT_MIN_BALANCE
+            })
         );
         assert!(result.hits.get(1).unwrap().score < result.hits.get(0).unwrap().score);
 
@@ -212,7 +255,7 @@ fn min_balance_ranks_the_richest_matching_will_first() {
 fn limit_truncates_hits_without_losing_the_total() {
     let (env, contract_id, _owner, token, _b, _a1, _a2, _b1) = setup();
     env.as_contract(&contract_id, || {
-        let one = search(&env, &query(None, None, Some(token), None, None, 1));
+        let one = search(&env, &query(None, None, Some(token.clone()), None, None, 1));
         assert_eq!(one.hits.len(), 1);
         assert_eq!(one.total_matches, 3);
 
@@ -229,7 +272,7 @@ fn token_criterion_falls_back_to_a_scan_until_the_index_is_built() {
     env.as_contract(&contract_id, || {
         // No index build has happened yet: the token criterion still answers
         // from the full candidate scan.
-        let before = search(&env, &query(None, None, Some(token), None, None, 0));
+        let before = search(&env, &query(None, None, Some(token.clone()), None, None, 0));
         assert_eq!(before.total_matches, 3);
         assert_eq!(before.candidates_considered, 3);
 

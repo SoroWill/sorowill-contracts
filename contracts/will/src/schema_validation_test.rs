@@ -2,14 +2,10 @@
 
 #![cfg(test)]
 
-use soroban_sdk::{
-    testutils::Address as _, token::StellarAssetClient, vec, Address, Env,
-};
+use soroban_sdk::{testutils::Address as _, token::StellarAssetClient, vec, Address, Env};
 
 use crate::schema_validation::{is_schema_valid, validate_will_schema};
-use crate::{
-    storage, Allocation, Beneficiary, WillContract, WillContractClient, WillError,
-};
+use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient, WillError};
 
 fn setup() -> (Env, Address, Address, u64) {
     let env = Env::default();

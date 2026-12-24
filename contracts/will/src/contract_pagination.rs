@@ -1,8 +1,8 @@
 //! Offset and cursor pagination with total count for will listings (#973).
-use soroban_sdk::{Env, Vec};
+use soroban_sdk::{Env, IntoVal, TryFromVal, Val, Vec};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OffsetPage<T> {
+pub struct OffsetPage<T: Clone + IntoVal<Env, Val> + TryFromVal<Env, Val>> {
     pub items: Vec<T>,
     pub total: u32,
     pub offset: u32,
@@ -11,7 +11,12 @@ pub struct OffsetPage<T> {
 }
 
 /// Return one offset-based page plus the total catalog count.
-pub fn paginate_offset<T: Clone>(env: &Env, items: &[T], offset: u32, limit: u32) -> OffsetPage<T> {
+pub fn paginate_offset<T: Clone + IntoVal<Env, Val> + TryFromVal<Env, Val>>(
+    env: &Env,
+    items: &[T],
+    offset: u32,
+    limit: u32,
+) -> OffsetPage<T> {
     let total = items.len() as u32;
     let start = (offset as usize).min(items.len());
     let end = start.saturating_add(limit as usize).min(items.len());
@@ -19,12 +24,18 @@ pub fn paginate_offset<T: Clone>(env: &Env, items: &[T], offset: u32, limit: u32
     for item in &items[start..end] {
         page.push_back(item.clone());
     }
-    OffsetPage { items: page, total, offset, limit, has_more: end < items.len() }
+    OffsetPage {
+        items: page,
+        total,
+        offset,
+        limit,
+        has_more: end < items.len(),
+    }
 }
 
 /// Return up to `limit` items strictly after `cursor` (by `key`), or the first
 /// page when `cursor` is `None`. Cursors are stable under appends.
-pub fn paginate_cursor<T: Clone, K: Ord>(
+pub fn paginate_cursor<T: Clone + IntoVal<Env, Val> + TryFromVal<Env, Val>, K: Ord>(
     env: &Env,
     items: &[T],
     cursor: Option<&K>,
@@ -37,13 +48,15 @@ pub fn paginate_cursor<T: Clone, K: Ord>(
     let mut started = cursor.is_none();
     for item in items {
         if !started {
-            if cursor.map_or(true, |c| key(item) > *c) {
+            if cursor.is_none_or(|c| key(item) > *c) {
                 started = true;
             } else {
                 continue;
             }
         }
-        if out.len() >= limit as usize { break; }
+        if out.len() >= limit {
+            break;
+        }
         out.push_back(item.clone());
     }
     out

@@ -18,8 +18,14 @@ fn to_flat_maps_percentage_and_zeroes_fixed_amount() {
     let b = Address::generate(&env);
     let beneficiaries = vec![
         &env,
-        Beneficiary { address: a.clone(), allocation: Allocation::Percentage(6_000) },
-        Beneficiary { address: b.clone(), allocation: Allocation::FixedAmount(500) },
+        Beneficiary {
+            address: a.clone(),
+            allocation: Allocation::Percentage(6_000),
+        },
+        Beneficiary {
+            address: b.clone(),
+            allocation: Allocation::FixedAmount(500),
+        },
     ];
 
     let flat = to_flat(&env, &beneficiaries);
@@ -38,7 +44,10 @@ fn from_flat_drops_zero_entries_and_rebuilds_percentage() {
     let rebuilt = from_flat(&env, &flat);
     assert_eq!(rebuilt.len(), 1);
     assert_eq!(rebuilt.get(0).unwrap().address, a);
-    assert_eq!(rebuilt.get(0).unwrap().allocation, Allocation::Percentage(10_000));
+    assert_eq!(
+        rebuilt.get(0).unwrap().allocation,
+        Allocation::Percentage(10_000)
+    );
 }
 
 #[test]
@@ -47,7 +56,10 @@ fn round_trips_holds_for_percentage_only_lists() {
     let a = Address::generate(&env);
     let beneficiaries = vec![
         &env,
-        Beneficiary { address: a, allocation: Allocation::Percentage(10_000) },
+        Beneficiary {
+            address: a,
+            allocation: Allocation::Percentage(10_000),
+        },
     ];
     assert!(round_trips(&env, &beneficiaries));
 }
@@ -58,7 +70,10 @@ fn round_trips_fails_for_fixed_amount_entries() {
     let a = Address::generate(&env);
     let beneficiaries = vec![
         &env,
-        Beneficiary { address: a, allocation: Allocation::FixedAmount(100) },
+        Beneficiary {
+            address: a,
+            allocation: Allocation::FixedAmount(100),
+        },
     ];
     assert!(!round_trips(&env, &beneficiaries));
 }

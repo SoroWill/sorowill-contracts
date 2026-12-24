@@ -9,14 +9,23 @@ use soroban_sdk::{testutils::Address as _, token::StellarAssetClient, vec, Addre
 
 use crate::{Allocation, Beneficiary, WillContract, WillContractClient, WillError};
 
-type Spec = (Vec<(Address, i128)>, Vec<Beneficiary>, u64, u64, Vec<Address>, u32);
+type Spec = (
+    Vec<(Address, i128)>,
+    Vec<Beneficiary>,
+    u64,
+    u64,
+    Vec<Address>,
+    u32,
+);
 
 #[test]
 fn batch_create_rejects_empty_batch_without_creating_wills() {
     let env = Env::default();
     env.mock_all_auths();
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &100_000);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract);
@@ -34,7 +43,9 @@ fn batch_create_accepts_the_fixed_maximum_of_ten() {
     let env = Env::default();
     env.mock_all_auths();
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract);
@@ -42,10 +53,13 @@ fn batch_create_accepts_the_fixed_maximum_of_ten() {
     for _ in 0..10 {
         specs.push_back((
             vec![&env, (token.clone(), 1_000_i128)],
-            vec![&env, Beneficiary {
-                address: Address::generate(&env),
-                allocation: Allocation::Percentage(10_000),
-            }],
+            vec![
+                &env,
+                Beneficiary {
+                    address: Address::generate(&env),
+                    allocation: Allocation::Percentage(10_000),
+                },
+            ],
             90,
             7,
             vec![&env],

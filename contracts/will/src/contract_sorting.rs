@@ -72,12 +72,18 @@ pub struct SortSpec {
 
 /// Convenience constructor for an ascending [`SortSpec`].
 pub fn ascending(field: SortField) -> SortSpec {
-    SortSpec { field, descending: false }
+    SortSpec {
+        field,
+        descending: false,
+    }
 }
 
 /// Convenience constructor for a descending (reverse) [`SortSpec`].
 pub fn descending(field: SortField) -> SortSpec {
-    SortSpec { field, descending: true }
+    SortSpec {
+        field,
+        descending: true,
+    }
 }
 
 /// Extracts the comparable key of `will` for `field`, as an `i128` so every

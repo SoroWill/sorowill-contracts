@@ -163,7 +163,10 @@ mod issue_929_contract_branch_test {
             let feature = String::from_str(&env, "feature");
             create_branch(&env, will_id, &feature, &snapshot(&env, "Active")).unwrap();
 
-            assert_eq!(current_branch(&env, will_id), String::from_str(&env, "main"));
+            assert_eq!(
+                current_branch(&env, will_id),
+                String::from_str(&env, "main")
+            );
             switch_branch(&env, will_id, &feature).unwrap();
             assert_eq!(current_branch(&env, will_id), feature);
 

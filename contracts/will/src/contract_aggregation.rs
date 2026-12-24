@@ -8,7 +8,9 @@ pub fn checked_sum(values: &[i128]) -> Option<i128> {
 
 /// Average of the values, or `None` when empty.
 pub fn mean(values: &[i128]) -> Option<i128> {
-    if values.is_empty() { return None; }
+    if values.is_empty() {
+        return None;
+    }
     checked_sum(values).map(|s| s / values.len() as i128)
 }
 
@@ -26,7 +28,9 @@ pub fn group_and_sum(env: &Env, rows: &[(u32, i128)]) -> Vec<(u32, u32, i128)> {
                 break;
             }
         }
-        if !found { out.push_back((key, 1, value)); }
+        if !found {
+            out.push_back((key, 1, value));
+        }
     }
     out
 }
@@ -54,7 +58,8 @@ mod tests {
     fn group_sum_and_sort_are_deterministic() {
         let env = Env::default();
         let rows = [(2u32, 10i128), (1, 5), (2, 20), (1, 15)];
-        let mut grouped: std::vec::Vec<(u32, u32, i128)> = group_and_sum(&env, &rows).iter().collect();
+        let mut grouped: std::vec::Vec<(u32, u32, i128)> =
+            group_and_sum(&env, &rows).iter().collect();
         sort_rows(&mut grouped);
         assert_eq!(grouped, vec![(1, 2, 20), (2, 2, 30)]);
     }

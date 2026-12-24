@@ -19,7 +19,9 @@ fn distribution_splits_balance_across_multiple_beneficiaries() {
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
     let owner = Address::generate(&env);
-    let asset = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let asset = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &asset).mint(&owner, &1_000_000);
     let token = TokenClient::new(&env, &asset);
     let client = WillContractClient::new(&env, &env.register(WillContract, ()));
@@ -33,11 +35,25 @@ fn distribution_splits_balance_across_multiple_beneficiaries() {
         &vec![&env, (asset, 1_000_000_i128)],
         &vec![
             &env,
-            Beneficiary { address: members[0].clone(), allocation: Allocation::Percentage(5_000) },
-            Beneficiary { address: members[1].clone(), allocation: Allocation::Percentage(3_000) },
-            Beneficiary { address: members[2].clone(), allocation: Allocation::Percentage(2_000) },
+            Beneficiary {
+                address: members[0].clone(),
+                allocation: Allocation::Percentage(5_000),
+            },
+            Beneficiary {
+                address: members[1].clone(),
+                allocation: Allocation::Percentage(3_000),
+            },
+            Beneficiary {
+                address: members[2].clone(),
+                allocation: Allocation::Percentage(2_000),
+            },
         ],
-        &90, &7, &vec![&env], &0, &None, &0,
+        &90,
+        &7,
+        &vec![&env],
+        &0,
+        &None,
+        &0,
     );
     env.ledger().with_mut(|l| l.timestamp += 91 * 86_400);
     client.trigger_will(&id, &None);

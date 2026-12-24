@@ -13,7 +13,7 @@ use soroban_sdk::{
     contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Address, Env,
 };
 
-use crate::{storage, Will, WillContract, WillContractClient};
+use crate::{storage, Will, WillContract, WillContractArgs, WillContractClient};
 
 /// Errors for the access / audit / rollback / expiry modules (codes 900-999).
 #[contracterror]
@@ -139,4 +139,3 @@ impl WillContract {
         who == will.owner || role_of(&env, will_id, &who).is_some()
     }
 }
-

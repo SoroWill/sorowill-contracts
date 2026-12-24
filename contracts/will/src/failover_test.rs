@@ -71,6 +71,8 @@ fn admin_can_set_and_clear_the_failover_target() {
 
     env.as_contract(&contract_id, || {
         set_failover_target(&env, &standby);
+    });
+    env.as_contract(&contract_id, || {
         assert!(has_failover_target(&env));
         assert_eq!(failover_target(&env), Some(standby.clone()));
 
@@ -106,6 +108,8 @@ fn sync_produces_a_snapshot_and_records_the_sync_time_once_a_target_is_set() {
 
     env.as_contract(&contract_id, || {
         set_failover_target(&env, &standby);
+    });
+    env.as_contract(&contract_id, || {
         let snapshot = sync_will_to_failover(&env, &will).expect("target is configured");
         assert_eq!(snapshot.schema_version, will.schema_version);
         assert_eq!(last_synced_at(&env), Some(env.ledger().timestamp()));

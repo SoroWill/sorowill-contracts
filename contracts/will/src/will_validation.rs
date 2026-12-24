@@ -15,8 +15,8 @@ use soroban_sdk::{
 
 use crate::will_state_machine::MkError;
 use crate::{
-    Allocation, Beneficiary, WillContract, WillContractClient, MAX_BALANCE, MAX_BENEFICIARIES,
-    MAX_GUARDIANS, MAX_KEEPER_BOUNTY_BPS, MAX_PERIOD_DAYS, MAX_TOKENS,
+    Allocation, Beneficiary, WillContract, WillContractArgs, WillContractClient, MAX_BALANCE,
+    MAX_BENEFICIARIES, MAX_GUARDIANS, MAX_KEEPER_BOUNTY_BPS, MAX_PERIOD_DAYS, MAX_TOKENS,
 };
 
 /// Basis points that percentage allocations must add up to.

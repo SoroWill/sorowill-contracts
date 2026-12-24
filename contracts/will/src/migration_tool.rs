@@ -207,8 +207,7 @@ mod tests {
         let env = Env::default();
         let mut will = make_test_will(&env);
         will.schema_version = CURRENT_SCHEMA_VERSION;
-        let (migrated, report) =
-            run_migration(&env, will.clone(), CURRENT_SCHEMA_VERSION).unwrap();
+        let (migrated, report) = run_migration(&env, will.clone(), CURRENT_SCHEMA_VERSION).unwrap();
         assert_eq!(migrated, will);
         assert!(report.is_noop());
     }

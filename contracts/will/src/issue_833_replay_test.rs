@@ -21,20 +21,30 @@ fn setup<'a>() -> (Env, WillContractClient<'a>, Address, Address) {
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
     let contract_id = env.register(WillContract, ());
-    (env.clone(), WillContractClient::new(&env, &contract_id), owner, token)
+    (
+        env.clone(),
+        WillContractClient::new(&env, &contract_id),
+        owner,
+        token,
+    )
 }
 
 fn create(env: &Env, client: &WillContractClient<'_>, owner: &Address, token: &Address) -> u64 {
     client.create_will(
         owner,
         &vec![env, (token.clone(), 100_000_i128)],
-        &vec![env, Beneficiary {
-            address: Address::generate(env),
-            allocation: Allocation::Percentage(10_000),
-        }],
+        &vec![
+            env,
+            Beneficiary {
+                address: Address::generate(env),
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
         &90,
         &7,
         &vec![env],
@@ -58,12 +68,16 @@ fn replay_by_inclusive_sequence_range_preserves_transition_order() {
     }
 
     let history = client.get_will_history(&will_id);
-    assert_eq!(history.len(), 7, "creation plus three trigger/recovery pairs");
+    assert_eq!(
+        history.len(),
+        7,
+        "creation plus three trigger/recovery pairs"
+    );
     // Replay the inclusive sequence range [2, 4] from the ordered trail.
-    let replay: soroban_sdk::Vec<_> = history
-        .iter()
-        .filter(|entry| (2..=4).contains(&entry.seq))
-        .collect();
+    let mut replay = soroban_sdk::Vec::new(&env);
+    for entry in history.iter().filter(|entry| (2..=4).contains(&entry.seq)) {
+        replay.push_back(entry);
+    }
     assert_eq!(replay.len(), 3);
     assert_eq!(replay.get(0).unwrap().seq, 2);
     assert_eq!(replay.get(1).unwrap().seq, 3);

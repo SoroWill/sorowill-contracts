@@ -126,25 +126,31 @@ fn per_field_reverse_sorting_flips_only_that_field() {
 
     let wills = vec![&env, a.clone(), b.clone(), c.clone()];
 
-    // Balance descending, then id ascending: c precedes b because they tie
-    // on balance and the tie-break is unchanged by the reversal.
+    // Balance descending, then id ascending: the two balance-200 wills (b,
+    // c) sort before the balance-100 one (a), and b precedes c because they
+    // tie on balance and the ascending id tie-break is unchanged by the
+    // balance reversal.
     let criteria = specs(
         &env,
         &[descending(SortField::Balance), ascending(SortField::WillId)],
     );
     let sorted = sort_wills(&env, &wills, &criteria);
-    assert_eq!(sorted.get(0).unwrap().id, 1);
+    assert_eq!(sorted.get(0).unwrap().id, 2);
     assert_eq!(sorted.get(1).unwrap().id, 3);
-    assert_eq!(sorted.get(2).unwrap().id, 2);
+    assert_eq!(sorted.get(2).unwrap().id, 1);
 
     // Reversing the tie-break too flips the equal-balance pair.
     let both_desc = specs(
         &env,
-        &[descending(SortField::Balance), descending(SortField::WillId)],
+        &[
+            descending(SortField::Balance),
+            descending(SortField::WillId),
+        ],
     );
     let sorted = sort_wills(&env, &wills, &both_desc);
+    assert_eq!(sorted.get(0).unwrap().id, 3);
     assert_eq!(sorted.get(1).unwrap().id, 2);
-    assert_eq!(sorted.get(2).unwrap().id, 3);
+    assert_eq!(sorted.get(2).unwrap().id, 1);
 
     assert_eq!(compare_wills(&b, &a, &criteria), Ordering::Less);
 }

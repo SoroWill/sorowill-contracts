@@ -48,7 +48,7 @@ pub struct TimelockOperation {
 
 /// Validates a requested delay against the permitted bounds.
 pub fn validate_delay(env: &Env, delay_secs: u64) -> Result<(), WillError> {
-    if delay_secs < MIN_TIMELOCK_DELAY_SECS || delay_secs > MAX_TIMELOCK_DELAY_SECS {
+    if !(MIN_TIMELOCK_DELAY_SECS..=MAX_TIMELOCK_DELAY_SECS).contains(&delay_secs) {
         let _ = env;
         return Err(WillError::InvalidTimelockDelay);
     }

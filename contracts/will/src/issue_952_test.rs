@@ -15,15 +15,28 @@ fn create(env: &Env) -> (Address, u64, WillContractClient<'static>) {
     env.mock_all_auths();
     let owner = Address::generate(env);
     let beneficiary = Address::generate(env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(env, &token).mint(&owner, &1_000_000);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(env, &contract);
     let will_id = client.create_will(
         &owner,
         &vec![env, (token, 1_000_000_i128)],
-        &vec![env, Beneficiary { address: beneficiary, allocation: Allocation::Percentage(10_000) }],
-        &90, &7, &vec![env], &0, &None, &0,
+        &vec![
+            env,
+            Beneficiary {
+                address: beneficiary,
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
+        &90,
+        &7,
+        &vec![env],
+        &0,
+        &None,
+        &0,
     );
     (owner, will_id, client)
 }
@@ -44,7 +57,13 @@ fn a_percentage_total_below_10000_violates_percentage_total_exact() {
     let (_owner, will_id, client) = create(&env);
     let mut will = client.get_will(&will_id);
     let addr = will.beneficiaries.get(0).unwrap().address;
-    will.beneficiaries = vec![&env, Beneficiary { address: addr, allocation: Allocation::Percentage(5_000) }];
+    will.beneficiaries = vec![
+        &env,
+        Beneficiary {
+            address: addr,
+            allocation: Allocation::Percentage(5_000),
+        },
+    ];
 
     let violations = check_constraints(&env, &will);
     assert!(violations
@@ -74,7 +93,10 @@ fn a_fixed_amount_total_above_balance_violates_fixed_amount_within_balance() {
     let addr = will.beneficiaries.get(0).unwrap().address;
     will.beneficiaries = vec![
         &env,
-        Beneficiary { address: addr, allocation: Allocation::FixedAmount(will.balance + 1) },
+        Beneficiary {
+            address: addr,
+            allocation: Allocation::FixedAmount(will.balance + 1),
+        },
     ];
 
     let violations = check_constraints(&env, &will);

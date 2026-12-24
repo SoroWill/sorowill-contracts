@@ -46,11 +46,15 @@ use crate::errors::WillError;
 /// `nonce` produces an unrelated ciphertext; reusing a `(key, nonce)` pair
 /// does reuse the keystream, as with any stream cipher.
 pub fn encrypt(env: &Env, key: &Bytes, nonce: &Bytes, plaintext: &Bytes) -> Bytes {
-    let keystream_seed = derive_seed(env, key, nonce);
-    let checksum = key_checksum(env, key, nonce);
+    // The header always stores a fixed 32-byte nonce (`decrypt` parses
+    // exactly `NONCE_LEN == 32` bytes for it), so a caller-supplied nonce of
+    // any other length is hashed down to 32 bytes first.
+    let fixed_nonce: Bytes = env.crypto().sha256(nonce).to_bytes().into();
+    let keystream_seed = derive_seed(env, key, &fixed_nonce);
+    let checksum = key_checksum(env, key, &fixed_nonce);
 
     let mut out = Bytes::new(env);
-    out.append(nonce);
+    out.append(&fixed_nonce);
     out.append(&checksum.into());
     out.append(&xor_with_keystream(env, &keystream_seed, plaintext));
     out

@@ -505,6 +505,125 @@ pub enum WillError {
     /// A pool allocation or rebalance would assign more than the pool's total
     /// capacity, or a member weight of zero was supplied (#966).
     InvalidPoolAllocation = 79,
+    /// A priority queue operation was attempted while the queue was already
+    /// at its configured capacity.
+    QueueFull = 80,
+    /// A durable snapshot lookup found no snapshot for the given id.
+    NoDurableSnapshot = 81,
+    /// A durable snapshot's integrity check (checksum/consistency) failed.
+    IntegrityCheckFailed = 82,
+    /// A batch of storage operations meant to be applied atomically could
+    /// not be applied as a unit and was rolled back.
+    AtomicOperationFailed = 83,
+    /// A consensus proposal vote was cast by fewer than the required quorum
+    /// of voters, or with an invalid quorum configuration.
+    InvalidQuorum = 84,
+    /// No consensus proposal exists for the given identifier.
+    ProposalNotFound = 85,
+    /// The consensus proposal has already been finalized (approved,
+    /// rejected, or expired) and can no longer be voted on.
+    ProposalClosed = 86,
+    /// The caller is not registered as an eligible voter for this proposal.
+    NotAVoter = 87,
+    /// No stored snapshot exists for the given identifier.
+    SnapshotNotFound = 88,
+    /// The requested migration/version target is incompatible with the
+    /// contract's current schema version.
+    IncompatibleVersion = 89,
+    /// A timelock was scheduled with a delay outside the allowed range.
+    InvalidTimelockDelay = 90,
+    /// No pending timelocked operation exists for the given identifier.
+    TimelockNotFound = 91,
+    /// The caller is not the scheduler recorded for this timelocked
+    /// operation.
+    NotTimelockScheduler = 92,
+    /// The per-owner will quota (#963) has been reached.
+    QuotaExceeded = 93,
+    /// The caller does not hold the role/permission required by this guard.
+    NotAuthorized = 94,
+    /// The access-control roles for this will have already been
+    /// initialized and cannot be initialized again.
+    RolesAlreadyInitialized = 95,
+    /// The caller has exceeded the configured rate limit for this
+    /// operation.
+    RateLimitExceeded = 96,
+    /// The call was made outside its configured allowed operation window.
+    OutsideOperationWindow = 97,
+    /// No signing key has been registered for this will/operation.
+    SigningKeyNotSet = 98,
+    /// The provided signature's nonce has already been used.
+    ReplayedNonce = 99,
+    /// The multisig configuration (threshold/signers) is invalid.
+    InvalidMultisigConfig = 100,
+    /// The caller is not a registered signer for this multisig
+    /// configuration.
+    NotMultisigSigner = 101,
+    /// No pending multisig operation exists for the given identifier.
+    MultisigOpNotFound = 102,
+    /// The multisig operation does not yet have enough approvals to meet
+    /// its quorum.
+    MultisigQuorumNotMet = 103,
+    /// No recovery key has been registered for this will.
+    RecoveryKeyNotSet = 104,
+    /// The provided recovery key or proof is invalid.
+    InvalidRecoveryKey = 105,
+    /// A recovery request exists but its waiting period has not elapsed.
+    RecoveryNotReady = 106,
+    /// The provided replay-protection nonce has already been consumed.
+    NonceAlreadyUsed = 107,
+    /// The will's cached state is stale relative to the latest ledger and
+    /// must be refreshed before this operation can proceed.
+    StaleWillState = 108,
+    /// A sandwich-attack pattern was detected around this operation.
+    SandwichDetected = 109,
+    /// The realized price/amount exceeds the caller's configured slippage
+    /// tolerance.
+    SlippageExceeded = 110,
+    /// The transaction's deadline/expiry has already passed.
+    TxExpired = 111,
+    /// The caller's identity has not passed the required verification
+    /// check.
+    IdentityNotVerified = 112,
+    /// The caller is rate-limited (sybil-resistance guard).
+    RateLimited = 113,
+    /// The deposit amount is below the minimum required by the sybil
+    /// guard.
+    DepositTooSmall = 114,
+    /// Suspected MEV (front-running/back-running) activity blocked this
+    /// operation.
+    MevSuspected = 115,
+    /// This operation was blocked because it was detected as part of a
+    /// flash-loan attack pattern.
+    FlashLoanBlocked = 116,
+    /// The contract has been sunset/deprecated and no longer accepts this
+    /// operation.
+    ContractSunset = 117,
+    /// No commit-reveal commitment exists for the given identifier.
+    CommitmentNotFound = 118,
+    /// The reveal was submitted before the commitment's reveal window
+    /// opened.
+    RevealTooEarly = 119,
+    /// The commit-reveal commitment's reveal window has expired.
+    CommitmentExpired = 120,
+    /// The revealed value does not match its commitment hash.
+    CommitmentMismatch = 121,
+    /// The caller is throttled and must wait before retrying this
+    /// operation.
+    Throttled = 122,
+    /// The requested version/branch operation conflicts with the current
+    /// version history.
+    VersionConflict = 123,
+    /// No version/branch snapshot exists for the given identifier.
+    VersionNotFound = 124,
+    /// No checkpoint exists for the given identifier.
+    CheckpointNotFound = 125,
+    /// This operation conflicts with another operation's exclusive
+    /// isolation lock.
+    IsolationConflict = 126,
+    /// No recovery point exists to restore from.
+    NoRecoveryPoint = 127,
+    /// The recovery point's integrity verification failed.
+    RecoveryVerificationFailed = 128,
 }
 
 impl WillError {
@@ -526,6 +645,15 @@ impl WillError {
             | Self::NoDurableSnapshot
             | Self::IntegrityCheckFailed
             | Self::AtomicOperationFailed
+            | Self::QueueFull
+            | Self::IncompatibleVersion
+            | Self::RolesAlreadyInitialized
+            | Self::StaleWillState
+            | Self::ContractSunset
+            | Self::CheckpointNotFound
+            | Self::IsolationConflict
+            | Self::NoRecoveryPoint
+            | Self::RecoveryVerificationFailed
             | Self::DivisionByZero => ErrorCategory::System,
 
             Self::WillNotFound
@@ -594,7 +722,44 @@ impl WillError {
             | Self::GuardianWeightOverflow
             | Self::PoolNotFound
             | Self::InvalidPoolMembers
-            | Self::InvalidPoolAllocation => ErrorCategory::User,
+            | Self::InvalidPoolAllocation
+            | Self::InvalidQuorum
+            | Self::ProposalNotFound
+            | Self::ProposalClosed
+            | Self::NotAVoter
+            | Self::SnapshotNotFound
+            | Self::InvalidTimelockDelay
+            | Self::TimelockNotFound
+            | Self::NotTimelockScheduler
+            | Self::QuotaExceeded
+            | Self::NotAuthorized
+            | Self::RateLimitExceeded
+            | Self::OutsideOperationWindow
+            | Self::SigningKeyNotSet
+            | Self::ReplayedNonce
+            | Self::InvalidMultisigConfig
+            | Self::NotMultisigSigner
+            | Self::MultisigOpNotFound
+            | Self::MultisigQuorumNotMet
+            | Self::RecoveryKeyNotSet
+            | Self::InvalidRecoveryKey
+            | Self::RecoveryNotReady
+            | Self::NonceAlreadyUsed
+            | Self::SandwichDetected
+            | Self::SlippageExceeded
+            | Self::TxExpired
+            | Self::IdentityNotVerified
+            | Self::RateLimited
+            | Self::DepositTooSmall
+            | Self::MevSuspected
+            | Self::FlashLoanBlocked
+            | Self::CommitmentNotFound
+            | Self::RevealTooEarly
+            | Self::CommitmentExpired
+            | Self::CommitmentMismatch
+            | Self::Throttled
+            | Self::VersionConflict
+            | Self::VersionNotFound => ErrorCategory::User,
         }
     }
 

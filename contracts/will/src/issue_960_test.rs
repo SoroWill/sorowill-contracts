@@ -3,9 +3,7 @@
 //! Tests for the generic replay-protection primitive (#960).
 
 use ed25519_dalek::{Signer, SigningKey};
-use soroban_sdk::{
-    testutils::Address as _, Address, Bytes, BytesN, Env,
-};
+use soroban_sdk::{testutils::Address as _, Address, Bytes, BytesN, Env};
 
 use crate::errors::WillError;
 use crate::replay_protection::{message, next_nonce, verify_and_consume};
@@ -18,7 +16,8 @@ fn pubkey(env: &Env, sk: &SigningKey) -> BytesN<32> {
 fn sign(env: &Env, sk: &SigningKey, msg: &Bytes) -> BytesN<64> {
     BytesN::from_array(
         env,
-        &sk.sign(&msg.iter().collect::<std::vec::Vec<u8>>()).to_bytes(),
+        &sk.sign(&msg.iter().collect::<std::vec::Vec<u8>>())
+            .to_bytes(),
     )
 }
 
@@ -121,6 +120,10 @@ fn nonces_are_tracked_independently_per_address() {
         verify_and_consume(&env, &alice, 0, &payload, &key, &sig).unwrap();
 
         assert_eq!(next_nonce(&env, &alice), 1);
-        assert_eq!(next_nonce(&env, &bob), 0, "bob's nonce is unaffected by alice's use");
+        assert_eq!(
+            next_nonce(&env, &bob),
+            0,
+            "bob's nonce is unaffected by alice's use"
+        );
     });
 }

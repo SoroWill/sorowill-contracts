@@ -27,7 +27,9 @@ pub fn set_breakpoint(env: &Env, label: Symbol) {
         .get(&DebugKey::Breakpoints)
         .unwrap_or(Map::new(env));
     flags.set(label, true);
-    env.storage().temporary().set(&DebugKey::Breakpoints, &flags);
+    env.storage()
+        .temporary()
+        .set(&DebugKey::Breakpoints, &flags);
 }
 
 /// Disables the named breakpoint.
@@ -38,7 +40,9 @@ pub fn clear_breakpoint(env: &Env, label: Symbol) {
         .get(&DebugKey::Breakpoints)
         .unwrap_or(Map::new(env));
     flags.remove(label);
-    env.storage().temporary().set(&DebugKey::Breakpoints, &flags);
+    env.storage()
+        .temporary()
+        .set(&DebugKey::Breakpoints, &flags);
 }
 
 /// `true` iff the named breakpoint is currently set.

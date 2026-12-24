@@ -11,12 +11,11 @@ use soroban_sdk::{
 };
 
 use crate::contract_filtering::{
-    field_value, filter_ids, filter_wills, matches_filter, matches_numeric, FilterField,
-    FilterOp, NumericFilter, WillFilter,
+    field_value, filter_ids, filter_wills, matches_filter, matches_numeric, FilterField, FilterOp,
+    NumericFilter, WillFilter,
 };
-use crate::types::{
-    Allocation, Beneficiary, Guardian, GuardianConsent, Will, WillStatus,
-};
+use crate::types::{Allocation, Beneficiary, Guardian, GuardianConsent, Will, WillStatus};
+use crate::{WillContract, WillContractClient};
 
 /// Builds an in-memory [`Will`] with the fields the filter predicates read;
 /// see the sorting tests' twin helper for the fixed neutrals.
@@ -167,7 +166,7 @@ fn dimensional_criteria_all_have_to_match() {
         owner: None,
         beneficiary: None,
         token: None,
-        status: None,
+        status: crate::types::OptionalWillStatus::None,
         numeric: Vec::new(&env),
         match_all_numeric: true,
     };
@@ -199,11 +198,11 @@ fn dimensional_criteria_all_have_to_match() {
     assert!(!matches_filter(&will, &wrong_token));
 
     let mut status_only = base.clone();
-    status_only.status = Some(WillStatus::Active);
+    status_only.status = crate::types::OptionalWillStatus::Some(WillStatus::Active);
     assert!(matches_filter(&will, &status_only));
 
     let mut wrong_status = base.clone();
-    wrong_status.status = Some(WillStatus::Released);
+    wrong_status.status = crate::types::OptionalWillStatus::Some(WillStatus::Released);
     assert!(!matches_filter(&will, &wrong_status));
 
     // Two supplied dimensions conjoin: owner right, token wrong, no match.
@@ -271,11 +270,15 @@ fn complex_filters_support_both_conjunction_and_disjunction() {
         owner: None,
         beneficiary: None,
         token: Some(token.clone()),
-        status: None,
+        status: crate::types::OptionalWillStatus::None,
         numeric: numeric(&env, &[balance_gte, two_beneficiaries]),
         match_all_numeric: true,
     };
-    let kept = filter_wills(&env, &vec![&env, small.clone(), mid.clone(), large.clone()], &conjunctive);
+    let kept = filter_wills(
+        &env,
+        &vec![&env, small.clone(), mid.clone(), large.clone()],
+        &conjunctive,
+    );
     assert_eq!(kept.len(), 1);
     assert_eq!(kept.get(0).unwrap().id, 3);
 
@@ -284,11 +287,15 @@ fn complex_filters_support_both_conjunction_and_disjunction() {
         owner: None,
         beneficiary: None,
         token: Some(token.clone()),
-        status: None,
+        status: crate::types::OptionalWillStatus::None,
         numeric: numeric(&env, &[balance_gte, two_beneficiaries]),
         match_all_numeric: false,
     };
-    let kept = filter_wills(&env, &vec![&env, small.clone(), mid.clone(), large.clone()], &disjunctive);
+    let kept = filter_wills(
+        &env,
+        &vec![&env, small.clone(), mid.clone(), large.clone()],
+        &disjunctive,
+    );
     assert_eq!(kept.len(), 2);
     assert_eq!(kept.get(0).unwrap().id, 2);
     assert_eq!(kept.get(1).unwrap().id, 3);
@@ -298,11 +305,15 @@ fn complex_filters_support_both_conjunction_and_disjunction() {
         owner: None,
         beneficiary: None,
         token: None,
-        status: Some(WillStatus::Triggered),
+        status: crate::types::OptionalWillStatus::Some(WillStatus::Triggered),
         numeric: numeric(&env, &[balance_gte, two_beneficiaries]),
         match_all_numeric: false,
     };
-    let kept = filter_wills(&env, &vec![&env, small.clone(), mid.clone(), large.clone()], &triggered_only);
+    let kept = filter_wills(
+        &env,
+        &vec![&env, small.clone(), mid.clone(), large.clone()],
+        &triggered_only,
+    );
     assert_eq!(kept.len(), 1);
     assert_eq!(kept.get(0).unwrap().id, 3);
 }
@@ -335,7 +346,7 @@ fn filtering_a_full_page_is_one_pass_and_order_preserving() {
         owner: None,
         beneficiary: None,
         token: Some(token),
-        status: Some(WillStatus::Active),
+        status: crate::types::OptionalWillStatus::Some(WillStatus::Active),
         numeric: numeric(
             &env,
             &[
@@ -434,7 +445,7 @@ fn filter_ids_loads_candidates_lazily_from_storage() {
             owner: None,
             beneficiary: None,
             token: Some(token.clone()),
-            status: Some(WillStatus::Active),
+            status: crate::types::OptionalWillStatus::Some(WillStatus::Active),
             numeric: numeric(
                 &env,
                 &[NumericFilter {

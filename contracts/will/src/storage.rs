@@ -118,6 +118,10 @@ pub(crate) enum DataKey {
     NextPoolId,
     /// Full state of a resource pool, keyed by its id (#966).
     Pool(u64),
+    /// Monotonically increasing counter used to allocate timelock ids (#961).
+    NextTimelockId,
+    /// A pending time-locked operation, keyed by its id (#961).
+    Timelock(u64),
 }
 
 /// The data stored for each guardian vote: the Unix timestamp when the vote
@@ -137,6 +141,17 @@ pub struct GuardianVoteRecord {
 /// that threshold is crossed. These constants mirror the values used for every
 /// persistent-storage entry in the contract so the instance lifecycle is
 /// managed consistently with the rest of the on-chain state.
+/// The highest will id ever allocated (`0` if none have been), for callers
+/// that need to walk `1..=allocated_will_ids(env)` such as index/search
+/// rebuilds. Ids whose entry no longer resolves (archived or rolled back)
+/// are simply skipped by the caller at load time.
+pub fn allocated_will_ids(env: &Env) -> u64 {
+    env.storage()
+        .instance()
+        .get(&DataKey::NextWillId)
+        .unwrap_or(0)
+}
+
 pub fn next_will_id(env: &Env) -> u64 {
     let key = DataKey::NextWillId;
     let current: u64 = env.storage().instance().get(&key).unwrap_or(0);
@@ -154,6 +169,7 @@ pub fn next_will_id(env: &Env) -> u64 {
 }
 
 /// Allocates and returns the next available pool id, starting at `1` (#966).
+#[allow(dead_code)] // no caller anywhere in this crate; #966's feature was never built
 pub fn next_pool_id(env: &Env) -> u64 {
     let key = DataKey::NextPoolId;
     let current: u64 = env.storage().instance().get(&key).unwrap_or(0);
@@ -1374,6 +1390,7 @@ pub fn set_guardian_cooldown_days(env: &Env, will_id: u64, days: u64) {
 }
 
 /// Allocates and returns the next available time-lock id, starting at `1` (#961).
+#[allow(dead_code)] // only used by the disabled `timelock` wiring; see `timelock.rs`
 pub fn next_timelock_id(env: &Env) -> u64 {
     let key = DataKey::NextTimelockId;
     let next: u64 = env.storage().instance().get(&key).unwrap_or(0) + 1;
@@ -1382,6 +1399,7 @@ pub fn next_timelock_id(env: &Env) -> u64 {
 }
 
 /// Reads a pending time-locked operation by id (#961).
+#[allow(dead_code)] // only used by the disabled `timelock` wiring; see `timelock.rs`
 pub fn get_timelock(env: &Env, timelock_id: u64) -> Option<crate::timelock::TimelockOperation> {
     env.storage()
         .persistent()
@@ -1389,6 +1407,7 @@ pub fn get_timelock(env: &Env, timelock_id: u64) -> Option<crate::timelock::Time
 }
 
 /// Persists a pending time-locked operation (#961).
+#[allow(dead_code)] // only used by the disabled `timelock` wiring; see `timelock.rs`
 pub fn set_timelock(env: &Env, timelock_id: u64, op: &crate::timelock::TimelockOperation) {
     let key = DataKey::Timelock(timelock_id);
     env.storage().persistent().set(&key, op);
@@ -1398,6 +1417,7 @@ pub fn set_timelock(env: &Env, timelock_id: u64, op: &crate::timelock::TimelockO
 }
 
 /// Removes a pending time-locked operation once executed or cancelled (#961).
+#[allow(dead_code)] // only used by the disabled `timelock` wiring; see `timelock.rs`
 pub fn remove_timelock(env: &Env, timelock_id: u64) {
     env.storage()
         .persistent()

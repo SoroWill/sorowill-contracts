@@ -31,10 +31,8 @@ pub fn run_atomic(env: &Env, will_id: u64, steps: &[Step]) -> Result<(), WillErr
     let mut scratch = original.clone();
 
     for step in steps {
-        if let Err(e) = step(&mut scratch) {
-            // Rollback: scratch is dropped, storage untouched.
-            return Err(e);
-        }
+        // Rollback on error is implicit: `scratch` is dropped, storage untouched.
+        step(&mut scratch)?;
     }
 
     storage::save_will(env, &scratch);

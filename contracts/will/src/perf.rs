@@ -1,6 +1,9 @@
 //! Performance monitoring (#882) and gas analysis utilities (#881).
-use crate::{Will, WillStatus, MAX_RELEASE_PAYOUTS};
-use soroban_sdk::{contracttype, Env};
+use crate::{
+    storage, Will, WillContract, WillContractArgs, WillContractClient, WillStatus,
+    MAX_RELEASE_PAYOUTS,
+};
+use soroban_sdk::{contractimpl, contracttype, Env};
 
 #[contracttype]
 #[derive(Clone)]
@@ -91,5 +94,37 @@ pub fn estimate_release(will: &Will) -> GasEstimate {
         payout_transfers: payouts,
         max_payouts: MAX_RELEASE_PAYOUTS,
         within_limit: payouts <= MAX_RELEASE_PAYOUTS,
+    }
+}
+
+#[contractimpl]
+impl WillContract {
+    /// Admin-only: sets the `triggered_backlog` alert threshold (#882).
+    pub fn set_alert_threshold(env: Env, t: u32) {
+        crate::access::require_admin(&env);
+        set_threshold(&env, t);
+    }
+
+    /// Returns live operation counters, the current triggered-will backlog,
+    /// and whether it exceeds the configured alert threshold (#882).
+    pub fn get_performance_dashboard(env: Env) -> PerfDashboard {
+        let triggered_backlog = storage::get_triggered_wills(&env).len();
+        let alert_threshold = threshold(&env);
+        PerfDashboard {
+            creates: count(&env, Op::Create),
+            check_ins: count(&env, Op::CheckIn),
+            triggers: count(&env, Op::Trigger),
+            releases: count(&env, Op::Release),
+            cancels: count(&env, Op::Cancel),
+            triggered_backlog,
+            alert_threshold,
+            alert: triggered_backlog > alert_threshold,
+        }
+    }
+
+    /// Estimates the token-transfer cost of releasing `will_id` (#881).
+    pub fn estimate_release_cost(env: Env, will_id: u64) -> GasEstimate {
+        let will = crate::load_will(&env, will_id);
+        estimate_release(&will)
     }
 }

@@ -9,9 +9,9 @@
 
 use soroban_sdk::{testutils::Address as _, token::StellarAssetClient, vec, Address, Env};
 
-use soroban_sdk::symbol_short;
 use crate::contract_validation_rules::{is_valid, run_rules};
 use crate::{Allocation, Beneficiary, WillContract, WillContractClient};
+use soroban_sdk::symbol_short;
 
 #[test]
 fn a_will_created_through_create_will_passes_all_rules() {
@@ -19,7 +19,9 @@ fn a_will_created_through_create_will_passes_all_rules() {
     env.mock_all_auths();
     let owner = Address::generate(&env);
     let beneficiary = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract);
@@ -27,8 +29,19 @@ fn a_will_created_through_create_will_passes_all_rules() {
     let will_id = client.create_will(
         &owner,
         &vec![&env, (token.clone(), 1_000_000_i128)],
-        &vec![&env, Beneficiary { address: beneficiary, allocation: Allocation::Percentage(10_000) }],
-        &90, &7, &vec![&env], &0, &None, &0,
+        &vec![
+            &env,
+            Beneficiary {
+                address: beneficiary,
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
+        &90,
+        &7,
+        &vec![&env],
+        &0,
+        &None,
+        &0,
     );
     let will = client.get_will(&will_id);
 
@@ -44,7 +57,9 @@ fn a_will_with_no_beneficiaries_violates_has_beneficiary_rule() {
     let owner = Address::generate(&env);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
 
     // `create_will` itself rejects an empty beneficiary list, so build the
@@ -54,14 +69,27 @@ fn a_will_with_no_beneficiaries_violates_has_beneficiary_rule() {
     let will_id = client.create_will(
         &owner,
         &vec![&env, (token, 1_000_000_i128)],
-        &vec![&env, Beneficiary { address: beneficiary, allocation: Allocation::Percentage(10_000) }],
-        &90, &7, &vec![&env], &0, &None, &0,
+        &vec![
+            &env,
+            Beneficiary {
+                address: beneficiary,
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
+        &90,
+        &7,
+        &vec![&env],
+        &0,
+        &None,
+        &0,
     );
     let mut will = client.get_will(&will_id);
     will.beneficiaries = vec![&env];
 
     let violations = run_rules(&env, &will);
-    assert!(violations.iter().any(|v| v.rule_name == symbol_short!("hasbenef")));
+    assert!(violations
+        .iter()
+        .any(|v| v.rule_name == symbol_short!("hasbenef")));
     assert!(!is_valid(&env, &will));
 }
 
@@ -73,18 +101,39 @@ fn a_will_with_a_zero_percentage_beneficiary_violates_the_rule() {
     let a = Address::generate(&env);
     let contract = env.register(WillContract, ());
     let client = WillContractClient::new(&env, &contract);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
 
     let will_id = client.create_will(
         &owner,
         &vec![&env, (token, 1_000_000_i128)],
-        &vec![&env, Beneficiary { address: a.clone(), allocation: Allocation::Percentage(10_000) }],
-        &90, &7, &vec![&env], &0, &None, &0,
+        &vec![
+            &env,
+            Beneficiary {
+                address: a.clone(),
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
+        &90,
+        &7,
+        &vec![&env],
+        &0,
+        &None,
+        &0,
     );
     let mut will = client.get_will(&will_id);
-    will.beneficiaries = vec![&env, Beneficiary { address: a, allocation: Allocation::Percentage(0) }];
+    will.beneficiaries = vec![
+        &env,
+        Beneficiary {
+            address: a,
+            allocation: Allocation::Percentage(0),
+        },
+    ];
 
     let violations = run_rules(&env, &will);
-    assert!(violations.iter().any(|v| v.rule_name == symbol_short!("nozerobp")));
+    assert!(violations
+        .iter()
+        .any(|v| v.rule_name == symbol_short!("nozerobp")));
 }

@@ -114,9 +114,7 @@ pub fn release_lock(env: &Env, will_id: u64) {
 
 /// Returns `true` if `will_id` currently has any isolation lock held.
 pub fn is_locked(env: &Env, will_id: u64) -> bool {
-    env.storage()
-        .temporary()
-        .has(&IsolationKey::Lock(will_id))
+    env.storage().temporary().has(&IsolationKey::Lock(will_id))
 }
 
 /// Runs `f` while holding an isolation lock for `will_id` at `level`,

@@ -154,7 +154,10 @@ mod issue_928_contract_merge_test {
         let env = Env::default();
         let base = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
             (
                 String::from_str(&env, "grace_period"),
                 String::from_str(&env, "7"),
@@ -173,7 +176,10 @@ mod issue_928_contract_merge_test {
         ];
         let theirs = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
             (
                 String::from_str(&env, "grace_period"),
                 String::from_str(&env, "14"),
@@ -196,7 +202,10 @@ mod issue_928_contract_merge_test {
         let env = Env::default();
         let base = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
         ];
         let ours = vec![
             &env,
@@ -217,7 +226,10 @@ mod issue_928_contract_merge_test {
         assert!(result.is_err());
         let conflicts = result.unwrap_err();
         assert_eq!(conflicts.len(), 1);
-        assert_eq!(conflicts.get(0).unwrap().field, String::from_str(&env, "status"));
+        assert_eq!(
+            conflicts.get(0).unwrap().field,
+            String::from_str(&env, "status")
+        );
     }
 
     #[test]
@@ -225,7 +237,10 @@ mod issue_928_contract_merge_test {
         let env = Env::default();
         let base = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
         ];
         let ours = vec![
             &env,

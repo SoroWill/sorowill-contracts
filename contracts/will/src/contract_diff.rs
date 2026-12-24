@@ -138,7 +138,10 @@ mod issue_927_contract_diff_test {
         let env = Env::default();
         let old = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
             (
                 String::from_str(&env, "grace_period"),
                 String::from_str(&env, "7"),
@@ -178,7 +181,10 @@ mod issue_927_contract_diff_test {
         let env = Env::default();
         let snapshot = vec![
             &env,
-            (String::from_str(&env, "status"), String::from_str(&env, "Active")),
+            (
+                String::from_str(&env, "status"),
+                String::from_str(&env, "Active"),
+            ),
         ];
 
         let changes = diff(&env, &snapshot, &snapshot);
@@ -188,8 +194,14 @@ mod issue_927_contract_diff_test {
     #[test]
     fn format_diff_highlights_each_change_kind() {
         let env = Env::default();
-        let old = vec![&env, (String::from_str(&env, "a"), String::from_str(&env, "1"))];
-        let new = vec![&env, (String::from_str(&env, "a"), String::from_str(&env, "2"))];
+        let old = vec![
+            &env,
+            (String::from_str(&env, "a"), String::from_str(&env, "1")),
+        ];
+        let new = vec![
+            &env,
+            (String::from_str(&env, "a"), String::from_str(&env, "2")),
+        ];
 
         let changes = diff(&env, &old, &new);
         let lines = format_diff(&env, &changes);

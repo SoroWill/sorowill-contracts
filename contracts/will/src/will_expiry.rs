@@ -11,7 +11,7 @@
 use soroban_sdk::{contractimpl, panic_with_error, symbol_short, Address, Env};
 
 use crate::will_access::{load, require_role, VrError, VrKey, VrRole};
-use crate::{WillContract, WillContractClient, WillStatus};
+use crate::{WillContract, WillContractArgs, WillContractClient, WillStatus};
 
 /// Maximum distance of an expiry from the current ledger time (10 years).
 pub const VR_MAX_EXPIRY_SECS: u64 = 315_360_000;

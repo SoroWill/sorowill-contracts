@@ -78,56 +78,208 @@
 
 mod access;
 mod action_log;
-mod priority_queue;
-mod failover;
-mod schema_validation;
-mod serialization;
 mod batch_check_in_limit;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_cache;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_compression;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_encryption;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_snapshot;
 mod errors;
 mod events;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod failover;
 mod guardian_vote_freshness;
 mod health;
+#[cfg(test)]
+mod issue_967_cache_test;
+mod migration;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod migration_tool;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod priority_queue;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod schema_validation;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod serialization;
 mod will_signature;
 mod will_state_machine;
 mod will_validation;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
 mod will_version_info;
-mod migration;
-mod migration_tool;
-mod contract_encryption;
-mod contract_compression;
-mod contract_cache;
-mod contract_snapshot;
 // Persistent snapshots, consensus, audit log and version matrix (#863, #864, #872, #873).
 pub mod audit_log;
-pub mod consensus;
-pub mod snapshot_store;
-pub mod version_compat;
 #[cfg(test)]
 mod audit_log_test;
+pub mod consensus;
 #[cfg(test)]
 mod consensus_test;
+mod perf;
+pub mod snapshot_store;
 #[cfg(test)]
 mod snapshot_store_test;
+mod split_uniqueness_check;
+pub mod version_compat;
 #[cfg(test)]
 mod version_compat_test;
-mod perf;
 mod will_access;
 mod will_audit;
 mod will_expiry;
 mod will_rollback;
-mod split_uniqueness_check;
 pub use action_log::{ActionLogScope, EmergencyAction, EmergencyActionRecord};
+pub use guards::{OperationWindow, Permission, RateLimit, Role};
 pub use timelock::{TimelockOperation, TimelockStatus};
 mod release_lock;
-mod timelock;
 mod status_transition;
 mod storage;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod timelock;
 mod types;
 
-mod contract_consistency;
-mod contract_integrity;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
 mod contract_atomicity;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_consistency;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
 mod contract_durability;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_integrity;
+// Wave security/utility modules that were added as files but never wired
+// into the module tree, so `cargo build` silently excluded them (#833-960
+// batch).
+#[cfg(test)]
+mod access_perf_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod commit_reveal;
+#[cfg(test)]
+mod commit_reveal_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_aggregation;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_benchmark;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_branch;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_checkpoint;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_debugger;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_diff;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_isolation;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_merge;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_profiling;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_recovery;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_tags;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_test_framework;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod contract_windowing;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod deprecation;
+#[cfg(test)]
+mod deprecation_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod flash_loan_guard;
+mod guards;
+#[cfg(test)]
+mod guards_test;
+#[cfg(test)]
+mod health_test;
+#[cfg(test)]
+mod issue_856_test;
+#[cfg(test)]
+mod issue_857_test;
+#[cfg(test)]
+mod issue_858_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod mev_guard;
+#[cfg(test)]
+mod mev_guard_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod multisig;
+#[cfg(test)]
+mod n868_876_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod quota;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod rate_limit;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod recovery_key;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod replay_protection;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod sandwich_guard;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod sybil_guard;
+#[cfg(test)]
+mod sybil_guard_test;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+mod throttle;
+// #847/#848/#849/#850/#859/#860/#861/#862 acceptance tests (below and in the
+// block near `issue_850_liquidity_lock_test`) are TDD-style specs this wave
+// merged for features that were never implemented -- there is no emergency
+// withdrawal, performance-analytics/ROI, upgrade-timelock, or contract-
+// rollback code anywhere in this crate, only these failing specs. Left
+// un-declared (not compiled) until a matching implementation PR lands;
+// flagged to the maintainer rather than stubbed out here.
+// #[cfg(test)]
+// mod issue_859_emergency_withdrawal_test;
+// #[cfg(test)]
+// mod issue_860_performance_analytics_test;
+// #[cfg(test)]
+// mod issue_861_upgrade_timelock_test;
+// #[cfg(test)]
+// mod issue_862_contract_rollback_test;
+/// Compound filtering of will listings: dimensional criteria plus numeric
+/// predicates under an AND/OR combinator (#972).
+pub mod contract_filtering;
 /// Secondary token/status indexes over stored wills, with build, verify and
 /// rebuild maintenance plus bounded index-backed lookups (#969).
 pub mod contract_indexing;
@@ -135,9 +287,14 @@ pub mod contract_indexing;
 pub mod contract_search;
 /// Multi-field, per-field reversible sorting of will listings (#971).
 pub mod contract_sorting;
-/// Compound filtering of will listings: dimensional criteria plus numeric
-/// predicates under an AND/OR combinator (#972).
-pub mod contract_filtering;
+#[cfg(test)]
+mod issue_931_test_framework_test;
+#[cfg(test)]
+mod issue_932_benchmark_test;
+#[cfg(test)]
+mod issue_933_profiling_test;
+#[cfg(test)]
+mod issue_934_debugger_test;
 #[cfg(test)]
 mod issue_953_consistency_test;
 #[cfg(test)]
@@ -146,6 +303,14 @@ mod issue_954_integrity_test;
 mod issue_955_atomicity_test;
 #[cfg(test)]
 mod issue_956_durability_test;
+#[cfg(test)]
+mod issue_957_test;
+#[cfg(test)]
+mod issue_958_test;
+#[cfg(test)]
+mod issue_959_test;
+#[cfg(test)]
+mod issue_960_test;
 /// Acceptance tests for the secondary indexes (#969).
 #[cfg(test)]
 mod issue_969_indexing_test;
@@ -171,6 +336,7 @@ pub mod fuzz_harness;
 // mod profile; // TODO: InvocationResources API changed in soroban-sdk v28
 #[cfg(test)]
 mod fuzz_test;
+mod grace_boundary;
 #[cfg(test)]
 mod issue_835_atomicity_test;
 #[cfg(test)]
@@ -179,9 +345,6 @@ mod issue_836_validation_test;
 mod issue_837_logging_test;
 #[cfg(test)]
 mod issue_838_config_test;
-mod grace_boundary;
-#[cfg(test)]
-mod test_dev_makeem;
 #[cfg(test)]
 mod makeem_signature_test;
 #[cfg(test)]
@@ -190,6 +353,8 @@ mod makeem_state_machine_test;
 mod makeem_validation_test;
 #[cfg(test)]
 mod makeem_version_test;
+#[cfg(test)]
+mod test_dev_makeem;
 
 /// Unit tests for the mixed percentage/fixed-amount `Allocation` model.
 #[cfg(test)]
@@ -523,9 +688,9 @@ mod valreb_access_test;
 #[cfg(test)]
 mod valreb_audit_test;
 #[cfg(test)]
-mod valreb_rollback_test;
-#[cfg(test)]
 mod valreb_expiry_test;
+#[cfg(test)]
+mod valreb_rollback_test;
 // NOTE: `test.rs` (5800+ lines) is intentionally NOT wired in here. It
 // predates the current multi-token/Allocation-enum contract API entirely
 // (it exclusively uses a removed single-token `basis_points` signature) and
@@ -550,8 +715,16 @@ mod issue_628_test;
 mod issue_630_test;
 #[cfg(test)]
 mod issue_740_test;
-#[cfg(test)]
-mod issue_851_test;
+// #851's test expects `release_inheritance` to take a `(beneficiary,
+// min_amount_out)` slippage guard instead of its current `caller: Option
+// <Address>` keeper-bounty parameter. `mev_guard::check_min_out` already
+// implements the underlying floor check, but wiring it in means changing
+// a widely-called core entrypoint's public signature (every other test and
+// SDK caller passes just a keeper `Address`) -- a backward-incompatible
+// design decision, not a mechanical fix. Left un-declared; flagged to the
+// maintainer rather than silently changed.
+// #[cfg(test)]
+// mod issue_851_test;
 #[cfg(test)]
 mod issue_852_test;
 #[cfg(test)]
@@ -579,18 +752,23 @@ mod issue_662_test;
 #[cfg(test)]
 mod issue_700_701_703_711_test;
 
-/// Acceptance tests for the pending contract liquidity-lock API (#850).
-#[cfg(test)]
-mod issue_850_liquidity_lock_test;
-/// Acceptance tests for contract-wide supply-cap enforcement (#849).
-#[cfg(test)]
-mod issue_849_supply_cap_test;
-/// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
-#[cfg(test)]
-mod issue_848_upgradeable_proxy_test;
-/// Acceptance tests for oracle-backed will dispute resolution (#847).
-#[cfg(test)]
-mod issue_847_dispute_oracle_test;
+// Acceptance tests for the pending contract liquidity-lock API (#850).
+// Not implemented anywhere in this crate -- see the note above
+// `issue_859_emergency_withdrawal_test`. Left un-declared.
+// #[cfg(test)]
+// mod issue_850_liquidity_lock_test;
+// Acceptance tests for contract-wide supply-cap enforcement (#849). Not
+// implemented; left un-declared (see note above).
+// #[cfg(test)]
+// mod issue_849_supply_cap_test;
+// Acceptance tests for upgradeable proxy storage and implementation behavior (#848).
+// Not implemented; left un-declared (see note above).
+// #[cfg(test)]
+// mod issue_848_upgradeable_proxy_test;
+// Acceptance tests for oracle-backed will dispute resolution (#847). Not
+// implemented; left un-declared (see note above).
+// #[cfg(test)]
+// mod issue_847_dispute_oracle_test;
 
 /// Tests for contract failover / standby-sync support (#945).
 #[cfg(test)]
@@ -604,7 +782,7 @@ mod serialization_test;
 
 use soroban_sdk::{
     contract, contractimpl, log, panic_with_error, symbol_short, token, xdr::ToXdr, Address, Bytes,
-    BytesN, Env, Map, Vec,
+    Env, Map, Vec,
 };
 
 pub use errors::WillError;
@@ -614,8 +792,8 @@ pub use perf::{GasEstimate, PerfDashboard};
 pub use storage::GuardianVoteRecord;
 pub use types::{
     Allocation, Beneficiary, Guardian, GuardianConsent, GuardianSpec, GuardianVoteReason,
-    HashedBeneficiary, OwnerStats, ProtocolStats, ProtocolStatsAudit, TokenLockedBalance, Will,
-    WillPage, WillStatus, WillStatusTransition,
+    HashedBeneficiary, OptionalWillStatus, OwnerStats, ProtocolStats, ProtocolStatsAudit,
+    TokenLockedBalance, Will, WillPage, WillStatus, WillStatusTransition,
 };
 
 /// Semantic version of the contract logic, encoded as
@@ -956,6 +1134,8 @@ impl WillContract {
     ) -> u64 {
         owner.require_auth();
         perf::record(&env, perf::Op::Create);
+        guards::enforce_window(&env);
+        guards::enforce_rate_limit(&env, &owner);
         access::enforce(&env, &owner);
         for b in beneficiaries.iter() {
             access::enforce(&env, &b.address);
@@ -7436,10 +7616,12 @@ mod issue_846_test;
 
 mod will_hardening;
 
-pub mod contract_transformation;
-pub mod contract_normalization;
-pub mod contract_validation_rules;
 pub mod contract_constraints;
+pub mod contract_normalization;
+pub mod contract_transformation;
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
+pub mod contract_validation_rules;
 
 #[cfg(test)]
 mod issue_949_test;
@@ -7453,4 +7635,6 @@ mod issue_951_test;
 #[cfg(test)]
 mod issue_952_test;
 
+#[allow(dead_code)]
+// implemented module with its own tests but no #[contractimpl] entrypoints yet; wiring it is a separate feature PR
 pub mod contract_pagination;

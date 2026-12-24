@@ -6,8 +6,8 @@ use soroban_sdk::{symbol_short, Env};
 
 use crate::{
     contract_debugger::{
-        clear_breakpoint, clear_trace, get_trace, inspect_variable, is_breakpoint_set,
-        record_step, record_variable, set_breakpoint,
+        clear_breakpoint, clear_trace, get_trace, inspect_variable, is_breakpoint_set, record_step,
+        record_variable, set_breakpoint,
     },
     WillContract,
 };

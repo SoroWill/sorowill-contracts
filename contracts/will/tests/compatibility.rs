@@ -124,6 +124,7 @@ fn upgrade_path_state_survives_reregistration_at_same_address() {
 }
 
 #[test]
+#[allow(clippy::assertions_on_constants)] // guards CURRENT_SCHEMA_VERSION staying >= 1 as the constant evolves
 fn schema_version_is_within_supported_range() {
     assert!(CURRENT_SCHEMA_VERSION >= 1);
 }

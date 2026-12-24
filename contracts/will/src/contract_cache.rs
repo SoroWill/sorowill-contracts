@@ -172,9 +172,7 @@ pub fn stats(env: &Env) -> CacheStats {
 /// entry that is not present is a no-op for storage but still counts, so the
 /// counter reflects how often writers had to defend against a stale read.
 pub fn invalidate(env: &Env, will_id: u64) {
-    env.storage()
-        .persistent()
-        .remove(&CacheKey::Entry(will_id));
+    env.storage().persistent().remove(&CacheKey::Entry(will_id));
     let mut stats = read_stats(env);
     stats.invalidations = stats.invalidations.saturating_add(1);
     write_stats(env, &stats);
@@ -185,9 +183,7 @@ pub fn invalidate(env: &Env, will_id: u64) {
 /// Used by paths that remove a will outright (archival), where counting an
 /// invalidation would overstate how often the cache was actually populated.
 pub fn purge(env: &Env, will_id: u64) {
-    env.storage()
-        .persistent()
-        .remove(&CacheKey::Entry(will_id));
+    env.storage().persistent().remove(&CacheKey::Entry(will_id));
 }
 
 /// Read-through load of `will_id`.
@@ -214,9 +210,7 @@ pub fn load_will(env: &Env, will_id: u64) -> Result<Will, WillError> {
                 write_stats(env, &stats);
                 return Ok(entry.will);
             }
-            env.storage()
-                .persistent()
-                .remove(&CacheKey::Entry(will_id));
+            env.storage().persistent().remove(&CacheKey::Entry(will_id));
         }
     }
 

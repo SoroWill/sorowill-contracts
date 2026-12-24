@@ -72,7 +72,9 @@ pub fn record_coverage(env: &Env, feature: Symbol) {
         .unwrap_or(Map::new(env));
     let count = counters.get(feature.clone()).unwrap_or(0);
     counters.set(feature, count + 1);
-    env.storage().temporary().set(&CoverageKey::Counters, &counters);
+    env.storage()
+        .temporary()
+        .set(&CoverageKey::Counters, &counters);
 }
 
 /// Returns how many times `feature` has been recorded via

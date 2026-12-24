@@ -96,7 +96,7 @@ fn rle_encode(env: &Env, data: &Bytes) -> Bytes {
 
 /// Decodes an RLE stream produced by [`rle_encode`].
 fn rle_decode(env: &Env, encoded: &Bytes) -> Result<Bytes, WillError> {
-    if encoded.len() % 2 != 0 {
+    if !encoded.len().is_multiple_of(2) {
         return Err(WillError::DecompressionFailed);
     }
 

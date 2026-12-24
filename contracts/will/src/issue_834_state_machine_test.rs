@@ -18,10 +18,17 @@ fn setup<'a>() -> (Env, WillContractClient<'a>, Address, Address) {
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
     let contract_id = env.register(WillContract, ());
-    (env.clone(), WillContractClient::new(&env, &contract_id), owner, token)
+    (
+        env.clone(),
+        WillContractClient::new(&env, &contract_id),
+        owner,
+        token,
+    )
 }
 
 fn create(
@@ -30,15 +37,18 @@ fn create(
     owner: &Address,
     token: &Address,
     confirmation_window: u64,
-    grace_days: u32,
+    grace_days: u64,
 ) -> u64 {
     client.create_will(
         owner,
         &vec![env, (token.clone(), 100_000_i128)],
-        &vec![env, Beneficiary {
-            address: Address::generate(env),
-            allocation: Allocation::Percentage(10_000),
-        }],
+        &vec![
+            env,
+            Beneficiary {
+                address: Address::generate(env),
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
         &90,
         &grace_days,
         &vec![env],
@@ -52,7 +62,10 @@ fn create(
 fn pending_confirmation_edges_confirm_and_cancel() {
     let (env, client, owner, token) = setup();
     let confirmed = create(&env, &client, &owner, &token, 30 * DAY, 7);
-    assert_eq!(client.get_will(&confirmed).status, WillStatus::PendingConfirmation);
+    assert_eq!(
+        client.get_will(&confirmed).status,
+        WillStatus::PendingConfirmation
+    );
     client.confirm_will(&confirmed, &owner);
     assert_eq!(client.get_will(&confirmed).status, WillStatus::Active);
 
@@ -67,7 +80,7 @@ fn active_triggered_recovery_release_and_settlement_edges() {
     let will_id = create(&env, &client, &owner, &token, 0, 1);
     assert_eq!(client.get_will(&will_id).status, WillStatus::Active);
 
-    env.ledger().with_mut(|ledger| ledger.timestamp += 91 * DAY);
+    env.ledger().with_mut(|ledger| ledger.timestamp += 90 * DAY);
     client.trigger_will(&will_id, &None);
     assert_eq!(client.get_will(&will_id).status, WillStatus::Triggered);
 

@@ -1,6 +1,6 @@
 //! Admin-controlled address blacklist (#880) and whitelist (#879).
-use crate::WillError;
-use soroban_sdk::{contracttype, panic_with_error, Address, Env};
+use crate::{WillContract, WillContractArgs, WillContractClient, WillError};
+use soroban_sdk::{contractimpl, contracttype, panic_with_error, Address, Env};
 
 #[contracttype]
 #[derive(Clone)]
@@ -83,5 +83,50 @@ pub fn enforce(env: &Env, who: &Address) {
     }
     if whitelist_enabled(env) && !is_whitelisted(env, who) {
         panic_with_error!(env, WillError::AddressNotWhitelisted);
+    }
+}
+
+#[contractimpl]
+impl WillContract {
+    /// Sets the contract admin once. Panics with `AdminAlreadySet` on a
+    /// second call (#880).
+    pub fn set_admin(env: Env, admin: Address) {
+        init_admin(&env, &admin);
+    }
+
+    /// Returns the configured admin, if any (#880).
+    pub fn get_admin(env: Env) -> Option<Address> {
+        self::admin(&env)
+    }
+
+    /// Admin-only: blocks or unblocks an address from using the contract
+    /// (#880).
+    pub fn set_blacklisted(env: Env, who: Address, blocked: bool) {
+        require_admin(&env);
+        self::set_blacklisted(&env, &who, blocked);
+    }
+
+    /// Admin-only: adds or removes an address from the whitelist (#879).
+    pub fn set_whitelisted(env: Env, who: Address, allowed: bool) {
+        require_admin(&env);
+        self::set_whitelisted(&env, &who, allowed);
+    }
+
+    /// Admin-only: enables or disables whitelist enforcement (#879).
+    pub fn set_whitelist_enabled(env: Env, enabled: bool) {
+        require_admin(&env);
+        self::set_whitelist_enabled(&env, enabled);
+    }
+
+    pub fn is_blacklisted(env: Env, who: Address) -> bool {
+        self::is_blacklisted(&env, &who)
+    }
+
+    pub fn is_whitelisted(env: Env, who: Address) -> bool {
+        self::is_whitelisted(&env, &who)
+    }
+
+    pub fn whitelist_enabled(env: Env) -> bool {
+        self::whitelist_enabled(&env)
     }
 }

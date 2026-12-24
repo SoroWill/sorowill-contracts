@@ -27,7 +27,15 @@ fn run(
 ) -> Vec<MkRule> {
     let id = env.register(WillContract, ());
     let c = WillContractClient::new(env, &id);
-    c.mk_validate_will_params(&tokens, &bens, &checkin, &grace, &Vec::new(env), &0, &bounty)
+    c.mk_validate_will_params(
+        &tokens,
+        &bens,
+        &checkin,
+        &grace,
+        &Vec::new(env),
+        &0,
+        &bounty,
+    )
 }
 
 fn good_tokens(env: &Env) -> Vec<(Address, i128)> {
@@ -37,7 +45,14 @@ fn good_tokens(env: &Env) -> Vec<(Address, i128)> {
 #[test]
 fn validation_valid_params_have_no_violations() {
     let env = Env::default();
-    let out = run(&env, good_tokens(&env), vec![&env, ben(&env, 10_000)], 90, 7, None);
+    let out = run(
+        &env,
+        good_tokens(&env),
+        vec![&env, ben(&env, 10_000)],
+        90,
+        7,
+        None,
+    );
     assert!(out.is_empty());
 }
 
@@ -105,7 +120,14 @@ fn validation_token_rules() {
 fn validation_period_and_bounty_bounds() {
     let env = Env::default();
     let b = vec![&env, ben(&env, 10_000)];
-    let out = run(&env, good_tokens(&env), b.clone(), 0, MAX_PERIOD_DAYS + 1, None);
+    let out = run(
+        &env,
+        good_tokens(&env),
+        b.clone(),
+        0,
+        MAX_PERIOD_DAYS + 1,
+        None,
+    );
     assert!(out.contains(MkRule::CheckinPeriodOutOfRange));
     assert!(out.contains(MkRule::GracePeriodOutOfRange));
     let out = run(

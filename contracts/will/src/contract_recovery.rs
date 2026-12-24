@@ -53,9 +53,7 @@ pub fn create_recovery_point(env: &Env, will_id: u64, owner: &Address) -> Result
 
 /// Returns `true` if a recovery point exists for `will_id`.
 pub fn has_recovery_point(env: &Env, will_id: u64) -> bool {
-    env.storage()
-        .persistent()
-        .has(&RecoveryKey::Point(will_id))
+    env.storage().persistent().has(&RecoveryKey::Point(will_id))
 }
 
 /// Restores `will_id` to the state captured by its most recent recovery

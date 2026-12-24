@@ -17,20 +17,30 @@ fn setup<'a>() -> (Env, WillContractClient<'a>, Address, Address) {
     env.mock_all_auths();
     env.ledger().set_timestamp(1_700_000_000);
     let owner = Address::generate(&env);
-    let token = env.register_stellar_asset_contract_v2(owner.clone()).address();
+    let token = env
+        .register_stellar_asset_contract_v2(owner.clone())
+        .address();
     StellarAssetClient::new(&env, &token).mint(&owner, &1_000_000);
     let contract_id = env.register(WillContract, ());
-    (env.clone(), WillContractClient::new(&env, &contract_id), owner, token)
+    (
+        env.clone(),
+        WillContractClient::new(&env, &contract_id),
+        owner,
+        token,
+    )
 }
 
 fn create(env: &Env, client: &WillContractClient<'_>, owner: &Address, token: &Address) -> u64 {
     client.create_will(
         owner,
         &vec![env, (token.clone(), 100_000_i128)],
-        &vec![env, Beneficiary {
-            address: Address::generate(env),
-            allocation: Allocation::Percentage(10_000),
-        }],
+        &vec![
+            env,
+            Beneficiary {
+                address: Address::generate(env),
+                allocation: Allocation::Percentage(10_000),
+            },
+        ],
         &90,
         &7,
         &vec![env],
@@ -57,6 +67,9 @@ fn replay_detects_a_gap_after_earlier_entries_are_trimmed() {
     let history = client.get_will_history(&will_id);
     assert_eq!(history.len(), 50);
     let first = history.get(0).unwrap();
-    assert!(first.seq > 1, "trimmed history should expose its missing prefix");
+    assert!(
+        first.seq > 1,
+        "trimmed history should expose its missing prefix"
+    );
     assert_eq!(history.get(1).unwrap().seq, first.seq + 1);
 }

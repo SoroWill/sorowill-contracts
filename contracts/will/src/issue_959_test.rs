@@ -8,7 +8,9 @@ use soroban_sdk::{
     vec, Address, Env,
 };
 
-use crate::contract_checkpoint::{create_checkpoint, list_checkpoints, restore_checkpoint, MAX_CHECKPOINTS};
+use crate::contract_checkpoint::{
+    create_checkpoint, list_checkpoints, restore_checkpoint, MAX_CHECKPOINTS,
+};
 use crate::errors::WillError;
 use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient};
 
@@ -50,11 +52,15 @@ fn setup() -> (Env, Address, Address, u64) {
 #[test]
 fn creating_a_checkpoint_returns_an_increasing_index() {
     let (env, contract_id, owner, will_id) = setup();
+    let i0 = env.as_contract(&contract_id, || {
+        create_checkpoint(&env, will_id, &owner).unwrap()
+    });
+    let i1 = env.as_contract(&contract_id, || {
+        create_checkpoint(&env, will_id, &owner).unwrap()
+    });
+    assert_eq!(i0, 0);
+    assert_eq!(i1, 1);
     env.as_contract(&contract_id, || {
-        let i0 = create_checkpoint(&env, will_id, &owner).unwrap();
-        let i1 = create_checkpoint(&env, will_id, &owner).unwrap();
-        assert_eq!(i0, 0);
-        assert_eq!(i1, 1);
         assert_eq!(list_checkpoints(&env, will_id).len(), 2);
     });
 }
@@ -62,13 +68,16 @@ fn creating_a_checkpoint_returns_an_increasing_index() {
 #[test]
 fn restoring_a_checkpoint_brings_back_its_snapshot() {
     let (env, contract_id, owner, will_id) = setup();
-    env.as_contract(&contract_id, || {
+    let checkpoint = env.as_contract(&contract_id, || {
         let checkpoint = create_checkpoint(&env, will_id, &owner).unwrap();
 
         let mut will = storage::load_will(&env, will_id).unwrap();
         will.balance = 1;
         storage::save_will(&env, &will);
+        checkpoint
+    });
 
+    env.as_contract(&contract_id, || {
         restore_checkpoint(&env, will_id, checkpoint, &owner).unwrap();
         assert_eq!(
             storage::load_will(&env, will_id).unwrap().balance,
@@ -91,28 +100,37 @@ fn restoring_an_unknown_checkpoint_fails() {
 #[test]
 fn checkpoint_storage_is_bounded_and_prunes_the_oldest() {
     let (env, contract_id, owner, will_id) = setup();
-    env.as_contract(&contract_id, || {
-        let mut created = soroban_sdk::Vec::new(&env);
-        for _ in 0..(MAX_CHECKPOINTS + 2) {
-            created.push_back(create_checkpoint(&env, will_id, &owner).unwrap());
-        }
+    let mut created = soroban_sdk::Vec::new(&env);
+    for _ in 0..(MAX_CHECKPOINTS + 2) {
+        let idx = env.as_contract(&contract_id, || {
+            create_checkpoint(&env, will_id, &owner).unwrap()
+        });
+        created.push_back(idx);
+    }
 
+    env.as_contract(&contract_id, || {
         let retained = list_checkpoints(&env, will_id);
         assert_eq!(retained.len(), MAX_CHECKPOINTS);
+    });
 
-        // The two oldest indices must have been pruned and are no longer
-        // restorable.
+    // The two oldest indices must have been pruned and are no longer
+    // restorable.
+    env.as_contract(&contract_id, || {
         assert_eq!(
             restore_checkpoint(&env, will_id, created.get(0).unwrap(), &owner),
             Err(WillError::CheckpointNotFound)
         );
+    });
+    env.as_contract(&contract_id, || {
         assert_eq!(
             restore_checkpoint(&env, will_id, created.get(1).unwrap(), &owner),
             Err(WillError::CheckpointNotFound)
         );
+    });
 
-        // The most recent checkpoint is still restorable.
-        let newest = created.get(created.len() - 1).unwrap();
+    // The most recent checkpoint is still restorable.
+    let newest = created.get(created.len() - 1).unwrap();
+    env.as_contract(&contract_id, || {
         restore_checkpoint(&env, will_id, newest, &owner).unwrap();
     });
 }
@@ -126,7 +144,11 @@ fn only_the_owner_may_checkpoint_or_restore() {
             create_checkpoint(&env, will_id, &stranger),
             Err(WillError::NotOwner)
         );
-        let checkpoint = create_checkpoint(&env, will_id, &owner).unwrap();
+    });
+    let checkpoint = env.as_contract(&contract_id, || {
+        create_checkpoint(&env, will_id, &owner).unwrap()
+    });
+    env.as_contract(&contract_id, || {
         assert_eq!(
             restore_checkpoint(&env, will_id, checkpoint, &stranger),
             Err(WillError::NotOwner)

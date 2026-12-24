@@ -8,7 +8,9 @@ use soroban_sdk::{
     vec, Address, Env,
 };
 
-use crate::contract_recovery::{clear_recovery_point, create_recovery_point, has_recovery_point, recover_will};
+use crate::contract_recovery::{
+    clear_recovery_point, create_recovery_point, has_recovery_point, recover_will,
+};
 use crate::errors::WillError;
 use crate::{storage, Allocation, Beneficiary, WillContract, WillContractClient};
 
@@ -59,7 +61,7 @@ fn no_recovery_point_exists_before_one_is_created() {
 fn recovery_restores_a_mutated_will_back_to_the_snapshot() {
     let (env, contract_id, owner, will_id) = setup();
 
-    env.as_contract(&contract_id, || {
+    let original_balance = env.as_contract(&contract_id, || {
         create_recovery_point(&env, will_id, &owner).unwrap();
         assert!(has_recovery_point(&env, will_id));
 
@@ -70,7 +72,9 @@ fn recovery_restores_a_mutated_will_back_to_the_snapshot() {
         will.balance = 0;
         storage::save_will(&env, &will);
         assert_eq!(storage::load_will(&env, will_id).unwrap().balance, 0);
-
+        original_balance
+    });
+    env.as_contract(&contract_id, || {
         recover_will(&env, will_id, &owner).unwrap();
         assert_eq!(
             storage::load_will(&env, will_id).unwrap().balance,
@@ -100,7 +104,11 @@ fn only_the_owner_may_create_or_use_a_recovery_point() {
             create_recovery_point(&env, will_id, &stranger),
             Err(WillError::NotOwner)
         );
+    });
+    env.as_contract(&contract_id, || {
         create_recovery_point(&env, will_id, &owner).unwrap();
+    });
+    env.as_contract(&contract_id, || {
         assert_eq!(
             recover_will(&env, will_id, &stranger),
             Err(WillError::NotOwner)

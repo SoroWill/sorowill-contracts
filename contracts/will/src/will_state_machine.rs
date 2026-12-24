@@ -10,11 +10,9 @@
 //! Error codes live in [`MkError`] (951-999); the other `will_*` modules
 //! added alongside this one share that enum.
 
-use soroban_sdk::{
-    contracterror, contractimpl, panic_with_error, symbol_short, Address, Env, Vec,
-};
+use soroban_sdk::{contracterror, contractimpl, panic_with_error, symbol_short, Address, Env, Vec};
 
-use crate::{storage, WillContract, WillContractClient, WillStatus};
+use crate::{storage, WillContract, WillContractArgs, WillContractClient, WillStatus};
 
 /// Errors for the `mk_*` entrypoints (codes 951-999).
 #[contracterror]
@@ -125,6 +123,7 @@ impl WillContract {
         }
         will.status = to;
         storage::save_will_guardians_unchanged(&env, &will);
+        #[allow(deprecated)] // TODO: migrate to #[contractevent] (#918 follow-up)
         env.events()
             .publish((symbol_short!("mk_state"), will_id), (from, to));
     }

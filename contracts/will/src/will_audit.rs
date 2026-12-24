@@ -7,7 +7,7 @@
 use soroban_sdk::{contractimpl, contracttype, symbol_short, Address, Env, Symbol, Vec};
 
 use crate::will_access::{load, require_role, VrKey, VrRole};
-use crate::{WillContract, WillContractClient};
+use crate::{WillContract, WillContractArgs, WillContractClient};
 
 /// Maximum audit entries retained per will.
 pub const VR_AUDIT_CAP: u32 = 50;

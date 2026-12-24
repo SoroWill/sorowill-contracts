@@ -9,7 +9,7 @@
 use soroban_sdk::{contractimpl, contracttype, panic_with_error, Env};
 
 use crate::migration::{CURRENT_SCHEMA_VERSION, MIN_SUPPORTED_SCHEMA_VERSION};
-use crate::{storage, WillContract, WillContractClient, CONTRACT_VERSION};
+use crate::{storage, WillContract, WillContractArgs, WillContractClient, CONTRACT_VERSION};
 
 /// Snapshot of the contract's and one will's version state.
 #[contracttype]
@@ -67,6 +67,6 @@ impl WillContract {
     /// Whether a stored schema version can be read (and migrated) here.
     #[allow(clippy::absurd_extreme_comparisons)]
     pub fn mk_schema_supported(_env: Env, schema_version: u32) -> bool {
-        schema_version >= MIN_SUPPORTED_SCHEMA_VERSION && schema_version <= CURRENT_SCHEMA_VERSION
+        (MIN_SUPPORTED_SCHEMA_VERSION..=CURRENT_SCHEMA_VERSION).contains(&schema_version)
     }
 }

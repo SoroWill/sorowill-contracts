@@ -37,7 +37,9 @@ fn rule_no_duplicate_beneficiary(_env: &Env, will: &Will) -> bool {
     let len = will.beneficiaries.len();
     for i in 0..len {
         for j in (i + 1)..len {
-            if will.beneficiaries.get(i).unwrap().address == will.beneficiaries.get(j).unwrap().address {
+            if will.beneficiaries.get(i).unwrap().address
+                == will.beneficiaries.get(j).unwrap().address
+            {
                 return false;
             }
         }
@@ -45,10 +47,13 @@ fn rule_no_duplicate_beneficiary(_env: &Env, will: &Will) -> bool {
     true
 }
 
+/// A named rule check, as entered into [`run_rules`]'s fixed rule table.
+type Rule = (Symbol, fn(&Env, &Will) -> bool);
+
 /// Executes the crate's fixed set of built-in rules against `will` and
 /// returns every violation found (empty if `will` passes them all).
 pub fn run_rules(env: &Env, will: &Will) -> Vec<RuleViolation> {
-    let rules: [(Symbol, fn(&Env, &Will) -> bool); 3] = [
+    let rules: [Rule; 3] = [
         (symbol_short!("nozerobp"), rule_no_zero_percentage),
         (symbol_short!("hasbenef"), rule_has_beneficiary),
         (symbol_short!("nodupben"), rule_no_duplicate_beneficiary),

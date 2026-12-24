@@ -43,7 +43,7 @@ use soroban_sdk::{contracttype, Address, Env, Vec};
 
 use crate::contract_indexing::status_code;
 use crate::storage;
-use crate::types::{Will, WillStatus};
+use crate::types::{OptionalWillStatus, Will, WillStatus};
 
 /// A numeric comparison operator usable in a [`NumericFilter`].
 #[contracttype]
@@ -101,7 +101,7 @@ pub struct WillFilter {
     /// Keep wills whose `balances` map holds this token.
     pub token: Option<Address>,
     /// Keep wills currently in this lifecycle status.
-    pub status: Option<WillStatus>,
+    pub status: OptionalWillStatus,
     /// Numeric predicates; combined with AND when `match_all_numeric` is
     /// `true`, with OR otherwise.
     pub numeric: Vec<NumericFilter>,
@@ -166,7 +166,7 @@ pub fn matches_filter(will: &Will, filter: &WillFilter) -> bool {
             return false;
         }
     }
-    if let Some(status) = filter.status.clone() {
+    if let Some(status) = Option::<WillStatus>::from(filter.status) {
         if will.status != status {
             return false;
         }

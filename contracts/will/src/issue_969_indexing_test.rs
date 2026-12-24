@@ -112,7 +112,7 @@ fn index_lookups_return_bounded_ascending_pages() {
     env.as_contract(&contract_id, || {
         build_index(&env);
 
-        let full = lookup_by_token(&env, &token, &None, 50);
+        let full = lookup_by_token(&env, &token, None, 50);
         assert_eq!(full.len(), 3);
         assert_eq!(full.get(0), Some(a1));
         assert_eq!(full.get(1), Some(a2));
@@ -120,19 +120,19 @@ fn index_lookups_return_bounded_ascending_pages() {
 
         // The cursor is an exclusive id bound, matching the primary
         // indexes' pagination contract.
-        let page = lookup_by_token(&env, &token, &Some(a2), 50);
+        let page = lookup_by_token(&env, &token, Some(a2), 50);
         assert_eq!(page.len(), 1);
         assert_eq!(page.get(0), Some(b1));
 
-        let first = lookup_by_token(&env, &token, &None, 1);
+        let first = lookup_by_token(&env, &token, None, 1);
         assert_eq!(first.len(), 1);
         assert_eq!(first.get(0), Some(a1));
 
-        let active = lookup_by_status(&env, &WillStatus::Active, &None, 2);
+        let active = lookup_by_status(&env, &WillStatus::Active, None, 2);
         assert_eq!(active.len(), 2);
         assert_eq!(active.get(0), Some(a1));
 
-        let cancelled = lookup_by_status(&env, &WillStatus::Cancelled, &None, 50);
+        let cancelled = lookup_by_status(&env, &WillStatus::Cancelled, None, 50);
         assert!(cancelled.is_empty());
     });
 }
@@ -205,7 +205,7 @@ fn incremental_indexing_and_unindexing_keep_the_index_honest() {
 
         // Removing a will from the indexes is symmetric.
         unindex_will(&env, &will);
-        assert!(!lookup_by_token(&env, &token, &None, 50).contains(late));
+        assert!(!lookup_by_token(&env, &token, None, 50).contains(late));
         let drift = verify_index(&env);
         assert!(drift
             .iter()
@@ -236,9 +236,7 @@ fn status_changes_are_detected_as_drift_and_repaired_by_rebuild() {
         assert!(drift
             .iter()
             .any(|d| d == IndexDrift::MissingFromStatusIndex(a1)));
-        assert!(drift
-            .iter()
-            .any(|d| d == IndexDrift::StaleStatusEntry(a1)));
+        assert!(drift.iter().any(|d| d == IndexDrift::StaleStatusEntry(a1)));
 
         // Rebuild is idempotent maintenance: status entries are rewritten
         // from storage, so both drift kinds disappear.
@@ -246,13 +244,13 @@ fn status_changes_are_detected_as_drift_and_repaired_by_rebuild() {
         assert!(verify_index(&env).is_empty());
 
         assert_eq!(count_by_status(&env, &WillStatus::Active), 2);
-        let cancelled = lookup_by_status(&env, &WillStatus::Cancelled, &None, 50);
+        let cancelled = lookup_by_status(&env, &WillStatus::Cancelled, None, 50);
         assert_eq!(cancelled.len(), 1);
         assert_eq!(cancelled.get(0), Some(a1));
 
         // Cancelling refunded the will's balance, so the token index must
         // no longer carry its id either.
-        assert!(!lookup_by_token(&env, &token, &None, 50).contains(a1));
+        assert!(!lookup_by_token(&env, &token, None, 50).contains(a1));
     });
 }
 
@@ -262,7 +260,7 @@ fn token_index_lookup_agrees_with_a_full_will_scan() {
     env.as_contract(&contract_id, || {
         build_index(&env);
 
-        let indexed = lookup_by_token(&env, &token, &None, 50);
+        let indexed = lookup_by_token(&env, &token, None, 50);
 
         // Ground truth: walk every allocated id and keep the wills whose
         // balances map holds the token — exactly what the index exists to

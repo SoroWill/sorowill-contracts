@@ -60,6 +60,7 @@ fn profile_public_entry_points() {
     ));
     profile!(confirm_will(&main, &owner));
     profile!(check_in(&main, &owner));
+    profile!(get_cache_stats());
     profile!(set_delegate(&main, &owner, &Some(Address::generate(&env))));
     profile!(top_up(&main, &owner, &token, &50));
     profile!(update_beneficiaries(&main, &owner, &beneficiaries(&env)));

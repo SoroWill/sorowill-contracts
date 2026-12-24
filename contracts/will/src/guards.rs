@@ -1,7 +1,10 @@
 //! Roles (#871), per-address rate limits (#878), time windows (#877) and the
 //! signature replay guard (#870).
-use crate::WillError;
-use soroban_sdk::{contracttype, panic_with_error, xdr::ToXdr, Address, Bytes, BytesN, Env};
+use crate::{WillContract, WillContractArgs, WillContractClient, WillError, WillStatus};
+use soroban_sdk::{
+    contractimpl, contracttype, panic_with_error, symbol_short, xdr::ToXdr, Address, Bytes, BytesN,
+    Env,
+};
 
 /// Roles. `Admin` is set once by `init_roles`; `Operator` is granted by an admin.
 #[contracttype]
@@ -225,4 +228,106 @@ pub fn verify_and_consume(env: &Env, will_id: u64, nonce: u64, sig: &BytesN<64>)
     env.storage()
         .persistent()
         .set(&GuardKey::Nonce(will_id), &(nonce + 1));
+}
+
+#[contractimpl]
+impl WillContract {
+    /// Grants `admin` the `Admin` role once. Panics `RolesAlreadyInitialized`
+    /// on a second call (#871).
+    pub fn init_roles(env: Env, admin: Address) {
+        init_roles(&env, &admin);
+    }
+
+    /// Returns the role granted to `who`, if any (#871).
+    pub fn get_role(env: Env, who: Address) -> Option<Role> {
+        role_of(&env, &who)
+    }
+
+    /// Admin-only: grants or revokes `who`'s role (#871).
+    pub fn set_role(env: Env, caller: Address, who: Address, role: Option<Role>) {
+        require_permission(&env, &caller, Permission::ManageRoles);
+        set_role(&env, &who, role);
+    }
+
+    /// Returns whether `who` holds `perm` through their granted role (#871).
+    pub fn has_permission(env: Env, who: Address, perm: Permission) -> bool {
+        has_permission(&env, &who, perm)
+    }
+
+    /// Returns the current per-address rate limit (#878).
+    pub fn get_rate_limit(env: Env) -> RateLimit {
+        rate_limit(&env)
+    }
+
+    /// Requires `ConfigureLimits`: sets the per-address `create_will` rate
+    /// limit (#878).
+    pub fn set_rate_limit(env: Env, caller: Address, max_ops: u32, window_secs: u64) {
+        require_permission(&env, &caller, Permission::ConfigureLimits);
+        set_rate_limit(
+            &env,
+            RateLimit {
+                max_ops,
+                window_secs,
+            },
+        );
+    }
+
+    /// Returns the current `create_will` operation window (#877).
+    pub fn get_operation_window(env: Env) -> OperationWindow {
+        window(&env)
+    }
+
+    /// Requires `ConfigureWindow`: sets the UTC hour-of-day window during
+    /// which `create_will` is allowed (#877).
+    pub fn set_operation_window(env: Env, caller: Address, start_hour: u32, end_hour: u32) {
+        require_permission(&env, &caller, Permission::ConfigureWindow);
+        set_window(
+            &env,
+            OperationWindow {
+                start_hour,
+                end_hour,
+            },
+        );
+    }
+
+    /// Owner-only: registers the ed25519 public key used to authorize
+    /// `signed_check_in` for `will_id` (#870).
+    pub fn set_signing_key(env: Env, will_id: u64, owner: Address, key: BytesN<32>) {
+        owner.require_auth();
+        let will = crate::load_will(&env, will_id);
+        if will.owner != owner {
+            panic_with_error!(&env, WillError::NotOwner);
+        }
+        set_signing_key(&env, will_id, &key);
+    }
+
+    /// Returns the next nonce `signed_check_in` expects for `will_id`
+    /// (#870).
+    pub fn get_signing_nonce(env: Env, will_id: u64) -> u64 {
+        next_nonce(&env, will_id)
+    }
+
+    /// Checks in on `will_id` using an off-chain ed25519 signature instead
+    /// of `require_auth`, so a keeper can submit it on the owner's behalf
+    /// without holding the owner's Stellar signing key (#870).
+    pub fn signed_check_in(env: Env, will_id: u64, nonce: u64, sig: BytesN<64>) {
+        verify_and_consume(&env, will_id, nonce, &sig);
+        let mut will = crate::load_will(&env, will_id);
+        crate::assert_status(&env, &will, WillStatus::Active, WillError::WillNotActive);
+        if will.grace_period_days >= will.checkin_period_days {
+            panic_with_error!(&env, WillError::InvalidPeriod);
+        }
+        let now = env.ledger().timestamp();
+        crate::assert_timestamp_progression(&env, &will, now);
+        will.last_checkin = now;
+        crate::storage::save_will_guardians_unchanged(&env, &will);
+        crate::record_transition(
+            &env,
+            will_id,
+            WillStatus::Active,
+            WillStatus::Active,
+            &will.owner,
+            symbol_short!("mk_signin"),
+        );
+    }
 }

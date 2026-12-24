@@ -40,7 +40,9 @@ pub fn end_benchmark(env: &Env, name: Symbol) -> u32 {
         .get(&BenchmarkKey::Results)
         .unwrap_or(Map::new(env));
     results.set(name, elapsed);
-    env.storage().temporary().set(&BenchmarkKey::Results, &results);
+    env.storage()
+        .temporary()
+        .set(&BenchmarkKey::Results, &results);
 
     elapsed
 }

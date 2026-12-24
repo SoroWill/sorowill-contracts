@@ -56,7 +56,7 @@ use soroban_sdk::{contracttype, Address, Env, Vec};
 
 use crate::contract_indexing;
 use crate::storage;
-use crate::types::{Will, WillStatus};
+use crate::types::{OptionalWillStatus, Will, WillStatus};
 
 /// Relevance weight of a satisfied `owner` criterion.
 pub const WEIGHT_OWNER: u32 = 8;
@@ -81,7 +81,7 @@ pub struct SearchQuery {
     /// Match wills whose `balances` map holds this token.
     pub token: Option<Address>,
     /// Match wills currently in this lifecycle status.
-    pub status: Option<WillStatus>,
+    pub status: OptionalWillStatus,
     /// Match wills whose primary-token balance is at least this amount.
     pub min_balance: Option<i128>,
     /// Maximum number of hits to return. `0` selects
@@ -140,7 +140,7 @@ pub fn score_will(will: &Will, query: &SearchQuery) -> u32 {
             score += WEIGHT_TOKEN;
         }
     }
-    if let Some(status) = query.status.clone() {
+    if let Some(status) = Option::<WillStatus>::from(query.status) {
         if will.status == status {
             score += WEIGHT_STATUS;
         }
@@ -171,7 +171,8 @@ fn candidate_ids(env: &Env, query: &SearchQuery) -> Vec<u64> {
             let mut ids = Vec::new(env);
             let mut cursor: Option<u64> = None;
             loop {
-                let page = contract_indexing::lookup_by_token(env, &token, cursor, storage::MAX_PAGE_SIZE);
+                let page =
+                    contract_indexing::lookup_by_token(env, &token, cursor, storage::MAX_PAGE_SIZE);
                 let page_len = page.len();
                 for id in page.iter() {
                     ids.push_back(id);
@@ -206,7 +207,8 @@ fn rank(hits: &mut Vec<SearchHit>) {
         while j > 0 {
             let cur = hits.get(j).unwrap();
             let prev = hits.get(j - 1).unwrap();
-            let better = cur.score > prev.score || (cur.score == prev.score && cur.will_id < prev.will_id);
+            let better =
+                cur.score > prev.score || (cur.score == prev.score && cur.will_id < prev.will_id);
             if !better {
                 break;
             }

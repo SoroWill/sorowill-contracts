@@ -394,12 +394,7 @@ pub fn reindex_status(env: &Env, will_id: u64, from: &WillStatus, to: &WillStatu
 /// `storage::MAX_PAGE_SIZE`, matching the primary indexes' pagination
 /// contract. Cost is one index-entry read plus the pruned slice, instead of
 /// a deserialising read per allocated will id.
-pub fn lookup_by_token(
-    env: &Env,
-    token: &Address,
-    cursor: Option<u64>,
-    limit: u32,
-) -> Vec<u64> {
+pub fn lookup_by_token(env: &Env, token: &Address, cursor: Option<u64>, limit: u32) -> Vec<u64> {
     prune_token_entry(env, token);
     let ids = load_ids(env, &token_key(token));
     storage::paginate_ids(env, &ids, cursor, limit)
