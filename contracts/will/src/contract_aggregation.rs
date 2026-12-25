@@ -37,7 +37,7 @@ pub fn group_and_sum(env: &Env, rows: &[(u32, i128)]) -> Vec<(u32, u32, i128)> {
 
 /// Sort a mutable slice by `(key, id)` ascending for a deterministic order.
 pub fn sort_rows(rows: &mut [(u32, u32, i128)]) {
-    rows.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    rows.sort_by_key(|a| (a.0, a.1));
 }
 
 #[cfg(test)]
